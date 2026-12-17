@@ -13,9 +13,11 @@ type Verification struct {
 	deliveries models.DeliverySource
 	campaigns  models.CampaignSource
 	wallet     models.Wallet
-	settings   models.Settings
+	// notifier may be nil.
+	notifier models.Notifier
+	settings models.Settings
 }
 
-func NewVerification(pool *pgxpool.Pool, deliveries models.DeliverySource, campaigns models.CampaignSource, wallet models.Wallet, settings models.Settings) *Verification {
-	return &Verification{pool: pool, deliveries: deliveries, campaigns: campaigns, wallet: wallet, settings: settings}
+func NewVerification(pool *pgxpool.Pool, deliveries models.DeliverySource, campaigns models.CampaignSource, wallet models.Wallet, notifier models.Notifier, settings models.Settings) *Verification {
+	return &Verification{pool: pool, deliveries: deliveries, campaigns: campaigns, wallet: wallet, notifier: notifier, settings: settings}
 }

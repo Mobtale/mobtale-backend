@@ -769,6 +769,42 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
 
+  /v1/admin/publishers/{publisherId}/webhook-endpoints:
+    post:
+      tags: [admin]
+      operationId: setWebhookEndpoint
+      summary: Point a publisher's webhooks for one environment at a URL
+      description: |
+        Replaces the publisher's endpoint for that environment; webhooks not
+        yet sent go to the new URL. `signingSecret` signs every webhook to
+        this endpoint and is shown in this response only. Only served when
+        webhooks are on (a signing key is set); otherwise 404.
+      security:
+        - adminToken: []
+      parameters:
+        - $ref: "#/components/parameters/PublisherId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetWebhookEndpointRequest"
+      responses:
+        "201":
+          description: Endpoint set; `signingSecret` is shown only now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedWebhookEndpoint"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
   /v1/admin/api-credentials/{credentialId}/revoke:
     post:
       tags: [admin]
@@ -2175,6 +2211,37 @@ components:
           format: int64
           minimum: 1
           description: Distinct SDK sessions that day; not summable across days.
+
+    SetWebhookEndpointRequest:
+      type: object
+      required: [environment, url]
+      properties:
+        environment:
+          $ref: "#/components/schemas/Environment"
+        url:
+          type: string
+          format: uri
+          maxLength: 2048
+          description: Must be https. No user info or fragment.
+
+    IssuedWebhookEndpoint:
+      type: object
+      required: [endpointId, publisherId, environment, url, createdAt, signingSecret]
+      properties:
+        endpointId:
+          type: string
+        publisherId:
+          type: string
+        environment:
+          $ref: "#/components/schemas/Environment"
+        url:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        signingSecret:
+          type: string
+          description: Starts with `whsec_`. Check `X-Mobtale-Signature` with it.
 
     WebhookEvent:
       type: object

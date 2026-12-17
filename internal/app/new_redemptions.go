@@ -10,7 +10,12 @@ import (
 	sessionservices "github.com/Mobtale/mobtale-backend/internal/session/services"
 )
 
-func NewRedemptions(pool *pgxpool.Pool, sessions *sessionservices.Sessions, credits *creditservices.Credits, cfg config.Config) *redemptionservices.Redemptions {
-	return redemptionservices.NewRedemptions(pool, RedemptionUsers{Sessions: sessions}, RedemptionWallet{Credits: credits},
+// NewRedemptions reports confirmed redemptions through notices, which may be nil.
+func NewRedemptions(pool *pgxpool.Pool, sessions *sessionservices.Sessions, credits *creditservices.Credits, notices *WebhookNotices, cfg config.Config) *redemptionservices.Redemptions {
+	var notifier redemptionmodels.Notifier
+	if notices != nil {
+		notifier = notices
+	}
+	return redemptionservices.NewRedemptions(pool, RedemptionUsers{Sessions: sessions}, RedemptionWallet{Credits: credits}, notifier,
 		redemptionmodels.Settings{TTL: cfg.Redemption.TTL, CreditValuePaise: cfg.Credits.ValuePaise})
 }

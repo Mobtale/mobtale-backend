@@ -109,6 +109,9 @@ func TestConfirmSpendsOnceAndCancelReleases(t *testing.T) {
 	if f.wallet.balances["pu_alice"] != 400 {
 		t.Fatalf("wallet %d after one confirm of 600", f.wallet.balances["pu_alice"])
 	}
+	if len(f.notices.redeemed) != 1 || f.notices.redeemed[0] != r.Redemption.ID {
+		t.Fatalf("reported %v, want the redemption once", f.notices.redeemed)
+	}
 	if held, _ := f.redemptions.ReservedPaise(ctx, "pu_alice", now); held != 0 {
 		t.Fatalf("a confirmed redemption still holds %d", held)
 	}
@@ -216,5 +219,24 @@ func TestAnotherPublisherCannotTouchARedemption(t *testing.T) {
 	}
 	if _, err := f.redemptions.Confirm(ctx, testCaller, "rdm_missing", now); !errors.Is(err, models.ErrNotFound) {
 		t.Fatalf("missing: %v", err)
+	}
+}
+
+func TestConfirmIsUndoneWhenItCannotBeReported(t *testing.T) {
+	f := newFixture(t, 1000)
+	ctx := context.Background()
+	now := time.Now()
+	r, err := f.reserve(t, "alice", "order-report", 3, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	failure := errors.New("outbox unavailable")
+	f.notices.failWith = failure
+	if _, err := f.redemptions.Confirm(ctx, testCaller, r.Redemption.ID, now); !errors.Is(err, failure) {
+		t.Fatalf("confirm: %v, want the report's failure", err)
+	}
+	var status string
+	if err := f.pool.QueryRow(ctx, `SELECT status FROM redemptions WHERE id = $1`, r.Redemption.ID).Scan(&status); err != nil || status != models.StatusReserved {
+		t.Fatalf("status %q, %v; the confirm should have rolled back", status, err)
 	}
 }

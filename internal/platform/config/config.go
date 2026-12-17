@@ -15,6 +15,7 @@ type Config struct {
 	Verification  Verification
 	Redemption    Redemption
 	PartnerConfig PartnerConfig
+	Webhooks      Webhooks
 	Campaigns     Campaigns
 	Decisioning   Decisioning
 	Events        Events

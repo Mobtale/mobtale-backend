@@ -34,6 +34,9 @@ var (
 	ErrCreditIconURL           = errors.New("config: MOBTALE_CREDIT_ICON_URL must be an https:// URL when set")
 	ErrThemeMode               = errors.New("config: MOBTALE_THEME_MODE must be light, dark or system")
 	ErrThemeColor              = errors.New("config: MOBTALE_THEME_PRIMARY_COLOR, MOBTALE_THEME_BACKGROUND_COLOR and MOBTALE_THEME_TEXT_COLOR must each be like #1A2B3C, or empty")
+	ErrWebhookKeyTooShort      = errors.New("config: MOBTALE_WEBHOOK_SIGNING_KEY must be at least 32 characters when set")
+	ErrWebhookLease            = errors.New("config: MOBTALE_WEBHOOK_LEASE must be longer than MOBTALE_WEBHOOK_TIMEOUT, or an event could be sent twice at once")
+	ErrWebhookRetryWaits       = errors.New("config: MOBTALE_WEBHOOK_RETRY_BASE must not be above MOBTALE_WEBHOOK_RETRY_MAX")
 	ErrEventRollupLookback     = errors.New("config: MOBTALE_EVENT_ROLLUP_LOOKBACK must be at least a day shorter than MOBTALE_EVENT_RETENTION, or rebuilt days would lose events already deleted")
 )
 
@@ -110,6 +113,15 @@ func Load() (Config, error) {
 				CornerRadiusPx:  r.optionalCount("MOBTALE_THEME_CORNER_RADIUS_PX"),
 			},
 		},
+		Webhooks: Webhooks{
+			SigningKey:        r.string("MOBTALE_WEBHOOK_SIGNING_KEY", ""),
+			Timeout:           r.duration("MOBTALE_WEBHOOK_TIMEOUT", 10*time.Second),
+			MaxAttempts:       r.int("MOBTALE_WEBHOOK_MAX_ATTEMPTS", 12),
+			RetryBase:         r.duration("MOBTALE_WEBHOOK_RETRY_BASE", 30*time.Second),
+			RetryMax:          r.duration("MOBTALE_WEBHOOK_RETRY_MAX", 6*time.Hour),
+			Lease:             r.duration("MOBTALE_WEBHOOK_LEASE", time.Minute),
+			AllowInsecureURLs: r.bool("MOBTALE_WEBHOOK_ALLOW_INSECURE_URLS", false),
+		},
 		Campaigns: Campaigns{
 			DayLocation: r.location("MOBTALE_CAMPAIGN_DAY_TIMEZONE", "Asia/Kolkata"),
 		},
@@ -150,6 +162,8 @@ func Load() (Config, error) {
 			EventRollupLookback:      r.duration("MOBTALE_EVENT_ROLLUP_LOOKBACK", 24*time.Hour),
 			RedemptionExpiryInterval: r.duration("MOBTALE_REDEMPTION_EXPIRY_INTERVAL", time.Minute),
 			RedemptionExpiryBatch:    r.int("MOBTALE_REDEMPTION_EXPIRY_BATCH", 500),
+			WebhookDeliveryInterval:  r.duration("MOBTALE_WEBHOOK_DELIVERY_INTERVAL", 5*time.Second),
+			WebhookDeliveryBatch:     r.int("MOBTALE_WEBHOOK_DELIVERY_BATCH", 50),
 		},
 	}
 	if cfg.Admin.PageSizeDefault > cfg.Admin.PageSizeMax {
@@ -181,6 +195,15 @@ func Load() (Config, error) {
 	}
 	if theme := cfg.PartnerConfig.Theme; !isHexColorOrEmpty(theme.PrimaryColor) || !isHexColorOrEmpty(theme.BackgroundColor) || !isHexColorOrEmpty(theme.TextColor) {
 		r.errs = append(r.errs, ErrThemeColor)
+	}
+	if key := cfg.Webhooks.SigningKey; key != "" && len(key) < minSigningKeyLength {
+		r.errs = append(r.errs, ErrWebhookKeyTooShort)
+	}
+	if cfg.Webhooks.Lease <= cfg.Webhooks.Timeout {
+		r.errs = append(r.errs, ErrWebhookLease)
+	}
+	if cfg.Webhooks.RetryBase > cfg.Webhooks.RetryMax {
+		r.errs = append(r.errs, ErrWebhookRetryWaits)
 	}
 	if cfg.Events.MaxBatchEvents < 1 || cfg.Events.MaxBatchEvents > maxEventsInContract {
 		r.errs = append(r.errs, ErrEventBatchMaxRange)

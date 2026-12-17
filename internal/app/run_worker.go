@@ -49,8 +49,18 @@ func RunWorker() int {
 	campaigns := newCampaigns(pool, tenancy, cfg)
 	decisioning := newDecisioningService(pool, tenancy, campaigns, cfg)
 	events := NewEvents(pool, nil, nil, cfg)
-	_, redemptions := NewWallet(pool, sessions, cfg)
+	_, redemptions := NewWallet(pool, sessions, nil, cfg)
+	webhooks := NewWebhooks(pool, cfg)
 	wg.Add(7)
+	if webhooks != nil {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			jobs.RunWebhookDelivery(ctx, log, webhooks, cfg.Worker.WebhookDeliveryInterval, cfg.Worker.WebhookDeliveryBatch)
+		}()
+	} else {
+		log.Warn("MOBTALE_WEBHOOK_SIGNING_KEY is not set, so no webhooks are sent")
+	}
 	go func() {
 		defer wg.Done()
 		jobs.RunLedgerIntegrityCheck(ctx, log, ledgerservices.NewLedger(pool), cfg.Worker.LedgerIntegrityInterval)

@@ -15,7 +15,9 @@ func TestLoadReadsEnvFile(t *testing.T) {
 		"MOBTALE_CREDIT_NAME", "MOBTALE_CREDIT_ICON_URL", "MOBTALE_PUBLISHER_SHARE_BASIS_POINTS", "MOBTALE_CREDIT_HISTORY_PAGE_SIZE_DEFAULT",
 		"MOBTALE_CREDIT_HISTORY_PAGE_SIZE_MAX", "MOBTALE_START_TOKEN_TTL", "MOBTALE_MIN_WATCH_BASIS_POINTS",
 		"MOBTALE_PARTNER_CONFIG_CACHE_TTL", "MOBTALE_THEME_MODE", "MOBTALE_THEME_PRIMARY_COLOR", "MOBTALE_THEME_BACKGROUND_COLOR",
-		"MOBTALE_THEME_TEXT_COLOR", "MOBTALE_THEME_FONT_FAMILY", "MOBTALE_THEME_CORNER_RADIUS_PX")
+		"MOBTALE_THEME_TEXT_COLOR", "MOBTALE_THEME_FONT_FAMILY", "MOBTALE_THEME_CORNER_RADIUS_PX",
+		"MOBTALE_WEBHOOK_SIGNING_KEY", "MOBTALE_WEBHOOK_TIMEOUT", "MOBTALE_WEBHOOK_MAX_ATTEMPTS", "MOBTALE_WEBHOOK_RETRY_BASE", "MOBTALE_WEBHOOK_RETRY_MAX",
+		"MOBTALE_WEBHOOK_LEASE", "MOBTALE_WEBHOOK_ALLOW_INSECURE_URLS", "MOBTALE_WEBHOOK_DELIVERY_INTERVAL", "MOBTALE_WEBHOOK_DELIVERY_BATCH")
 	t.Setenv("MOBTALE_ENV_FILE", writeEnvFile(t, "MOBTALE_DATABASE_URL=postgres://from-file\nMOBTALE_HTTP_READ_TIMEOUT=30s\nMOBTALE_ADMIN_TOKEN=file-token\n"))
 
 	cfg, err := Load()
@@ -65,6 +67,12 @@ func TestLoadReadsEnvFile(t *testing.T) {
 	}
 	if p := cfg.PartnerConfig; p.CacheTTL != 5*time.Minute || p.Theme.Mode != "system" || p.Theme.PrimaryColor != "" || p.Theme.FontFamily != "" || p.Theme.CornerRadiusPx != nil {
 		t.Fatalf("PartnerConfig = %+v, want a 5m cache and the SDK's own theme in system mode", p)
+	}
+	if wh := cfg.Webhooks; wh.SigningKey != "" || wh.Timeout != 10*time.Second || wh.MaxAttempts != 12 || wh.RetryBase != 30*time.Second || wh.RetryMax != 6*time.Hour || wh.Lease != time.Minute || wh.AllowInsecureURLs {
+		t.Fatalf("Webhooks = %+v, want off, 10s timeout, 12 attempts from 30s up to 6h, 1m lease, https only", wh)
+	}
+	if w.WebhookDeliveryInterval != 5*time.Second || w.WebhookDeliveryBatch != 50 {
+		t.Fatalf("webhook delivery every %v in batches of %d, want 5s and 50", w.WebhookDeliveryInterval, w.WebhookDeliveryBatch)
 	}
 	if w.EventCleanupInterval != time.Hour || w.EventRetention != 90*24*time.Hour || w.EventCleanupBatch != 5000 {
 		t.Fatalf("Worker = %+v, want event cleanup hourly, 90 days kept, batches of 5000", w)
@@ -196,5 +204,20 @@ func TestLoadRejectsBadTheme(t *testing.T) {
 	_, err := Load()
 	if !errors.Is(err, ErrThemeMode) || !errors.Is(err, ErrThemeColor) || err == nil || !strings.Contains(err.Error(), "MOBTALE_THEME_CORNER_RADIUS_PX") {
 		t.Fatalf("got %v, want the mode, color and corner radius rejected", err)
+	}
+}
+
+func TestLoadRejectsBadWebhookSettings(t *testing.T) {
+	t.Setenv("MOBTALE_ENV_FILE", writeEnvFile(t, ""))
+	t.Setenv("MOBTALE_DATABASE_URL", "postgres://x")
+	t.Setenv("MOBTALE_WEBHOOK_SIGNING_KEY", "short")
+	t.Setenv("MOBTALE_WEBHOOK_TIMEOUT", "2m")
+	t.Setenv("MOBTALE_WEBHOOK_LEASE", "1m")
+	t.Setenv("MOBTALE_WEBHOOK_RETRY_BASE", "2h")
+	t.Setenv("MOBTALE_WEBHOOK_RETRY_MAX", "1h")
+
+	_, err := Load()
+	if !errors.Is(err, ErrWebhookKeyTooShort) || !errors.Is(err, ErrWebhookLease) || !errors.Is(err, ErrWebhookRetryWaits) {
+		t.Fatalf("got %v, want the key, lease and retry waits rejected", err)
 	}
 }
