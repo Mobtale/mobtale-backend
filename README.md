@@ -95,10 +95,7 @@ All settings come from environment variables; see `.env.example`.
 | `MOBTALE_ENV` | `dev` | `dev`, `staging`, `production` |
 | `MOBTALE_TEST_DATABASE_URL` | (unset) | Enables database tests; this database is wiped |
 
-## Note on go.sum
+## Working on this repo with Claude
 
-This first version was written without network access to the Go module proxy,
-so `go.sum` is not committed yet. On your machine, run `go mod tidy` (done by
-`make setup`) and commit the `go.sum` it creates. CI runs `go mod tidy` before
-building, so it passes either way.
-# mobtale-backend
+`CLAUDE.md` holds the project brief, rules and next steps. Claude Code and other
+Claude sessions read it automatically, so work can continue from any device.
