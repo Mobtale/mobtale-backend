@@ -21,6 +21,7 @@ import (
 	"github.com/Mobtale/mobtale-backend/internal/platform/config"
 	"github.com/Mobtale/mobtale-backend/internal/platform/db"
 	"github.com/Mobtale/mobtale-backend/internal/routes"
+	sessionmodels "github.com/Mobtale/mobtale-backend/internal/session/models"
 	sessionservices "github.com/Mobtale/mobtale-backend/internal/session/services"
 	tenancyservices "github.com/Mobtale/mobtale-backend/internal/tenancy/services"
 )
@@ -46,6 +47,16 @@ type testResponse struct {
 
 func newTestServer(t *testing.T, adminToken string) *testServer {
 	t.Helper()
+	return newTestServerWithSessions(t, adminToken, sessionmodels.Settings{
+		TTL:          testSessionTTL,
+		RateWindow:   time.Minute,
+		PerAppLimit:  1000,
+		PerUserLimit: 1000,
+	})
+}
+
+func newTestServerWithSessions(t *testing.T, adminToken string, sessionSettings sessionmodels.Settings) *testServer {
+	t.Helper()
 	url := os.Getenv(testDatabaseURLEnv)
 	if url == "" {
 		t.Skip(testDatabaseURLEnv + " not set")
@@ -65,7 +76,7 @@ func newTestServer(t *testing.T, adminToken string) *testServer {
 		MaxBodyBytes:     testMaxBodyBytes,
 		AdminToken:       adminToken,
 		Tenancy:          tenancyservices.NewTenancy(pool),
-		Sessions:         sessionservices.NewSessions(pool, testSessionTTL),
+		Sessions:         sessionservices.NewSessions(pool, sessionSettings),
 	})
 	return &testServer{t: t, handler: handler, router: contractRouter(t)}
 }

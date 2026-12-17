@@ -10,4 +10,5 @@ type Config struct {
 	Worker      Worker
 	Admin       Admin
 	Session     Session
+	SDK         SDK
 }

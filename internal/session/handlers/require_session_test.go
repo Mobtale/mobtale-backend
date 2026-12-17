@@ -48,7 +48,7 @@ func TestRequireSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sessions := services.NewSessions(pool, time.Minute)
+	sessions := services.NewSessions(pool, models.Settings{TTL: time.Minute, RateWindow: time.Minute, PerAppLimit: 100, PerUserLimit: 100})
 	issued, err := sessions.CreateSession(ctx, models.Partner{
 		PublisherID: publisher.ID, AppID: app.ID, CredentialID: cred.Credential.ID, Environment: tenancymodels.EnvironmentSandbox,
 	}, "user-7")

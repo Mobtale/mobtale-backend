@@ -15,7 +15,7 @@ func TestCreateSessionThenAuthenticate(t *testing.T) {
 	pool := newTestPool(t)
 	ctx := context.Background()
 	partner := mustPartner(t, pool, tenancymodels.EnvironmentSandbox)
-	sessions := services.NewSessions(pool, 15*time.Minute)
+	sessions := services.NewSessions(pool, testSettings(15*time.Minute))
 
 	before := time.Now()
 	issued, err := sessions.CreateSession(ctx, partner, "user-42")
@@ -41,7 +41,7 @@ func TestCreateSessionThenAuthenticate(t *testing.T) {
 func TestSameRefIsOneUserPerPublisherAndEnvironment(t *testing.T) {
 	pool := newTestPool(t)
 	ctx := context.Background()
-	sessions := services.NewSessions(pool, time.Minute)
+	sessions := services.NewSessions(pool, testSettings(time.Minute))
 	userOf := func(p models.Partner, ref string) string {
 		t.Helper()
 		issued, err := sessions.CreateSession(ctx, p, ref)
@@ -74,14 +74,14 @@ func TestAuthenticateRejectsBadSessions(t *testing.T) {
 	pool := newTestPool(t)
 	ctx := context.Background()
 
-	short := services.NewSessions(pool, time.Millisecond)
+	short := services.NewSessions(pool, testSettings(time.Millisecond))
 	expired, err := short.CreateSession(ctx, mustPartner(t, pool, tenancymodels.EnvironmentSandbox), "u1")
 	if err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(20 * time.Millisecond)
 
-	sessions := services.NewSessions(pool, time.Minute)
+	sessions := services.NewSessions(pool, testSettings(time.Minute))
 	partner := mustPartner(t, pool, tenancymodels.EnvironmentSandbox)
 	revoked, err := sessions.CreateSession(ctx, partner, "u2")
 	if err != nil {
@@ -103,7 +103,7 @@ func TestAuthenticateRejectsBadSessions(t *testing.T) {
 
 func TestCreateSessionRejectsBadRef(t *testing.T) {
 	pool := newTestPool(t)
-	sessions := services.NewSessions(pool, time.Minute)
+	sessions := services.NewSessions(pool, testSettings(time.Minute))
 	_, err := sessions.CreateSession(context.Background(), mustPartner(t, pool, tenancymodels.EnvironmentSandbox), "someone@example.com")
 	if !errors.Is(err, models.ErrInvalidPartnerUserRef) {
 		t.Fatalf("err = %v, want ErrInvalidPartnerUserRef", err)

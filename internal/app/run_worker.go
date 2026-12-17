@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 
 	"github.com/Mobtale/mobtale-backend/internal/jobs"
@@ -11,6 +12,8 @@ import (
 	"github.com/Mobtale/mobtale-backend/internal/platform/config"
 	"github.com/Mobtale/mobtale-backend/internal/platform/db"
 	"github.com/Mobtale/mobtale-backend/internal/platform/logging"
+	sessionmodels "github.com/Mobtale/mobtale-backend/internal/session/models"
+	sessionservices "github.com/Mobtale/mobtale-backend/internal/session/services"
 )
 
 func RunWorker() int {
@@ -39,7 +42,18 @@ func RunWorker() int {
 	}
 
 	log.Info("worker started", "env", cfg.Env)
-	jobs.RunLedgerIntegrityCheck(ctx, log, ledgerservices.NewLedger(pool), cfg.Worker.LedgerIntegrityInterval)
+	sessions := sessionservices.NewSessions(pool, sessionmodels.Settings{TTL: cfg.Session.TTL})
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		jobs.RunLedgerIntegrityCheck(ctx, log, ledgerservices.NewLedger(pool), cfg.Worker.LedgerIntegrityInterval)
+	}()
+	go func() {
+		defer wg.Done()
+		jobs.RunSessionCleanup(ctx, log, sessions, cfg.Worker.SessionCleanupInterval, cfg.Worker.SessionRetention, cfg.Worker.SessionCleanupBatch)
+	}()
+	wg.Wait()
 	log.Info("worker stopped")
 	return 0
 }

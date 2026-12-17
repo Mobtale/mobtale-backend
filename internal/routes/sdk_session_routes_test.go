@@ -2,9 +2,12 @@ package routes_test
 
 import (
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	sessionmodels "github.com/Mobtale/mobtale-backend/internal/session/models"
 )
 
 func TestPartnerCreatesSdkSession(t *testing.T) {
@@ -75,5 +78,28 @@ func TestSdkSessionRejectsBadRequests(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			wantError(t, s.do(http.MethodPost, "/v1/sdk/sessions", secret, body), http.StatusBadRequest, "INVALID_REQUEST")
 		})
+	}
+}
+
+func TestSdkSessionRateLimitTellsTheSDKWhenToRetry(t *testing.T) {
+	s := newTestServerWithSessions(t, testAdminToken, sessionmodels.Settings{
+		TTL:          testSessionTTL,
+		RateWindow:   time.Minute,
+		PerAppLimit:  1000,
+		PerUserLimit: 1,
+	})
+	secret, _ := s.mustSecret("sandbox")
+	if res := s.do(http.MethodPost, "/v1/sdk/sessions", secret, `{"partnerUserRef":"user-42"}`); res.Status != http.StatusCreated {
+		t.Fatalf("first session: %d %v", res.Status, res.Body)
+	}
+
+	res := s.do(http.MethodPost, "/v1/sdk/sessions", secret, `{"partnerUserRef":"user-42"}`)
+	wantError(t, res, http.StatusTooManyRequests, "RATE_LIMITED")
+	if res.Body["retryable"] != true {
+		t.Fatalf("retryable = %v, want true", res.Body["retryable"])
+	}
+	retryAfter, err := strconv.Atoi(res.Header.Get("Retry-After"))
+	if err != nil || retryAfter < 1 || retryAfter > 60 {
+		t.Fatalf("Retry-After = %q, want whole seconds from 1 to 60", res.Header.Get("Retry-After"))
 	}
 }

@@ -1,16 +1,16 @@
 package services
 
 import (
-	"time"
-
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/Mobtale/mobtale-backend/internal/session/models"
 )
 
 type Sessions struct {
-	pool *pgxpool.Pool
-	ttl  time.Duration
+	pool     *pgxpool.Pool
+	settings models.Settings
 }
 
-func NewSessions(pool *pgxpool.Pool, ttl time.Duration) *Sessions {
-	return &Sessions{pool: pool, ttl: ttl}
+func NewSessions(pool *pgxpool.Pool, settings models.Settings) *Sessions {
+	return &Sessions{pool: pool, settings: settings}
 }

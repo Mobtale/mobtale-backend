@@ -27,5 +27,7 @@ CREATE TABLE sdk_sessions (
     CHECK (expires_at > created_at)
 );
 
-CREATE INDEX sdk_sessions_partner_user_idx ON sdk_sessions (partner_user_id);
+-- These serve the per-app and per-user rate limits and the cleanup job.
+CREATE INDEX sdk_sessions_app_created_idx ON sdk_sessions (app_id, created_at);
+CREATE INDEX sdk_sessions_partner_user_created_idx ON sdk_sessions (partner_user_id, created_at);
 CREATE INDEX sdk_sessions_expires_idx ON sdk_sessions (expires_at);

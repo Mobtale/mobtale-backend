@@ -22,8 +22,22 @@ func (s *Sessions) CreateSession(ctx context.Context, partner models.Partner, pa
 		Environment: partner.Environment,
 	}
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		byApp, err := repository.CountRecentSessionsByApp(ctx, tx, partner.AppID, s.settings.RateWindow)
+		if err != nil {
+			return err
+		}
+		if err := rules.CheckRateLimit(byApp, s.settings.PerAppLimit); err != nil {
+			return err
+		}
 		userID, err := repository.UpsertPartnerUser(ctx, tx, rules.NewID(models.IDPrefixPartnerUser), partner.PublisherID, partner.Environment, partnerUserRef)
 		if err != nil {
+			return err
+		}
+		byUser, err := repository.CountRecentSessionsByUser(ctx, tx, userID, s.settings.RateWindow)
+		if err != nil {
+			return err
+		}
+		if err := rules.CheckRateLimit(byUser, s.settings.PerUserLimit); err != nil {
 			return err
 		}
 		issued.ExpiresAt, err = repository.InsertSession(ctx, tx, models.NewSession{
@@ -33,7 +47,7 @@ func (s *Sessions) CreateSession(ctx context.Context, partner models.Partner, pa
 			AppID:         partner.AppID,
 			CredentialID:  partner.CredentialID,
 			Environment:   partner.Environment,
-			TTL:           s.ttl,
+			TTL:           s.settings.TTL,
 		}, rules.HashToken(token))
 		return err
 	})
