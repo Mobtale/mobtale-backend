@@ -9,8 +9,8 @@ import (
 	tenancyservices "github.com/Mobtale/mobtale-backend/internal/tenancy/services"
 )
 
-// DecisioningPlacements hands tenancy's placements and brand names to
-// decisioning.
+// DecisioningPlacements hands tenancy's placements, brand names and
+// publishers' blocked brands to decisioning.
 type DecisioningPlacements struct {
 	Tenancy *tenancyservices.Tenancy
 }
@@ -28,4 +28,8 @@ func (d DecisioningPlacements) Placement(ctx context.Context, id string) (decisi
 
 func (d DecisioningPlacements) BrandNames(ctx context.Context, ids []string) (map[string]string, error) {
 	return d.Tenancy.BrandNames(ctx, ids)
+}
+
+func (d DecisioningPlacements) BlockedBrandIDs(ctx context.Context, publisherID string) ([]string, error) {
+	return d.Tenancy.BlockedBrandIDs(ctx, publisherID)
 }

@@ -107,11 +107,48 @@ func (f fixture) mustRequester(t *testing.T, partnerUserRef string) models.Reque
 }
 
 func (f fixture) decisioning(maxGigs int, slackBasisPoints int64) *services.Decisioning {
-	placements := app.DecisioningPlacements{Tenancy: f.tenancy}
-	return services.NewDecisioning(f.pool, app.DecisioningCampaigns{Campaigns: f.campaigns}, placements, placements, models.Settings{
-		MaxGigs: maxGigs, DeliveryTTL: testDeliveryTTL, EmptyRetryAfter: testRetryAfter,
-		PacingSlackBasisPoints: slackBasisPoints, DayLocation: time.UTC, SigningKey: testSigningKey,
+	return f.decisioningWith(func(s *models.Settings) {
+		s.MaxGigs, s.PacingSlackBasisPoints = maxGigs, slackBasisPoints
 	})
+}
+
+// decisioningWith starts from roomy test settings, so caps and the rate
+// limit stay out of the way unless a test tightens them.
+func (f fixture) decisioningWith(change func(*models.Settings)) *services.Decisioning {
+	settings := models.Settings{
+		MaxGigs: 3, DeliveryTTL: testDeliveryTTL, EmptyRetryAfter: testRetryAfter, DayLocation: time.UTC,
+		SigningKey: testSigningKey, UserDailyCompletionCap: 100, UserCampaignDailyCompletionCap: 100,
+		RateWindow: time.Minute, RequestLimit: 1000,
+	}
+	change(&settings)
+	placements := app.DecisioningPlacements{Tenancy: f.tenancy}
+	return services.NewDecisioning(f.pool, app.DecisioningCampaigns{Campaigns: f.campaigns}, placements, placements, settings)
+}
+
+// mustSandboxRequester opens a sandbox SDK session in the fixture's app.
+func (f fixture) mustSandboxRequester(t *testing.T, partnerUserRef string) models.Requester {
+	t.Helper()
+	credential := must(f.tenancy.IssueAPICredential(context.Background(), f.appID, tenancymodels.EnvironmentSandbox))(t)
+	sandbox := f
+	sandbox.partner.CredentialID, sandbox.partner.Environment = credential.Credential.ID, tenancymodels.EnvironmentSandbox
+	return sandbox.mustRequester(t, partnerUserRef)
+}
+
+// complete marks the decision's deliveries completed now, as verification
+// will.
+func (f fixture) complete(t *testing.T, decisionID string) {
+	t.Helper()
+	if _, err := f.pool.Exec(context.Background(), `UPDATE deliveries SET completed_at = now() WHERE decision_id = $1`, decisionID); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// expire moves the decision's deliveries' expiry into the past.
+func (f fixture) expire(t *testing.T, decisionID string) {
+	t.Helper()
+	if _, err := f.pool.Exec(context.Background(), `UPDATE deliveries SET expires_at = now() - interval '1 second' WHERE decision_id = $1`, decisionID); err != nil {
+		t.Fatal(err)
+	}
 }
 
 type campaignTerms struct {
@@ -119,6 +156,8 @@ type campaignTerms struct {
 	rewardCredits    int64
 	dailyBudgetPaise *int64
 	placementID      string
+	// fundPaise defaults to 100 engagements.
+	fundPaise int64
 }
 
 // mustServingCampaign creates, funds and approves a campaign on the
@@ -145,7 +184,10 @@ func (f fixture) mustServingCampaign(t *testing.T, terms campaignTerms) campaign
 		},
 		Poll: campaignmodels.PollInput{Question: "Which flavour next?", OptionLabels: []string{"Mango", "Lime"}},
 	}))(t)
-	must(f.campaigns.FundCampaign(ctx, created.ID, 100*terms.pricePaise, "fund"))(t)
+	if terms.fundPaise == 0 {
+		terms.fundPaise = 100 * terms.pricePaise
+	}
+	must(f.campaigns.FundCampaign(ctx, created.ID, terms.fundPaise, "fund"))(t)
 	return must(f.campaigns.ChangeCampaignStatus(ctx, created.ID, campaignmodels.ActionApprove))(t)
 }
 

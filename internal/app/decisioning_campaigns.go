@@ -33,7 +33,7 @@ func (d DecisioningCampaigns) ServableCandidates(ctx context.Context, placementI
 		}
 		candidates[i] = decisioningmodels.Candidate{
 			CampaignID: c.ID, BrandID: c.BrandID, GigType: c.GigType, PricePaise: c.PricePaise,
-			RewardCredits: c.RewardCredits, DailyBudgetPaise: c.DailyBudgetPaise, SpentTodayPaise: c.SpentTodayPaise,
+			RewardCredits: c.RewardCredits, BudgetPaise: c.BudgetPaise, DailyBudgetPaise: c.DailyBudgetPaise, SpentTodayPaise: c.SpentTodayPaise,
 			VideoDurationMs: c.Creative.DurationMs, Creative: creative, Poll: poll,
 		}
 	}

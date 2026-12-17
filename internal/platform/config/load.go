@@ -77,11 +77,15 @@ func Load() (Config, error) {
 			DayLocation: r.location("MOBTALE_CAMPAIGN_DAY_TIMEZONE", "Asia/Kolkata"),
 		},
 		Decisioning: Decisioning{
-			MaxGigs:                r.int("MOBTALE_DECISION_MAX_GIGS", 3),
-			DeliveryTTL:            r.duration("MOBTALE_DELIVERY_TTL", 30*time.Minute),
-			EmptyRetryAfter:        r.duration("MOBTALE_DECISION_EMPTY_RETRY_AFTER", 30*time.Minute),
-			PacingSlackBasisPoints: r.int("MOBTALE_PACING_SLACK_BASIS_POINTS", 1000),
-			SigningKey:             r.string("MOBTALE_DELIVERY_SIGNING_KEY", ""),
+			MaxGigs:                        r.int("MOBTALE_DECISION_MAX_GIGS", 3),
+			DeliveryTTL:                    r.duration("MOBTALE_DELIVERY_TTL", 30*time.Minute),
+			EmptyRetryAfter:                r.duration("MOBTALE_DECISION_EMPTY_RETRY_AFTER", 30*time.Minute),
+			PacingSlackBasisPoints:         r.int("MOBTALE_PACING_SLACK_BASIS_POINTS", 1000),
+			SigningKey:                     r.string("MOBTALE_DELIVERY_SIGNING_KEY", ""),
+			UserDailyCompletionCap:         r.int("MOBTALE_USER_DAILY_COMPLETION_CAP", 10),
+			UserCampaignDailyCompletionCap: r.int("MOBTALE_USER_CAMPAIGN_DAILY_COMPLETION_CAP", 1),
+			RateWindow:                     r.duration("MOBTALE_AD_REQUEST_RATE_WINDOW", time.Minute),
+			RequestLimit:                   r.int("MOBTALE_AD_REQUEST_PER_USER_LIMIT", 30),
 		},
 		Worker: Worker{
 			LedgerIntegrityInterval: r.duration("MOBTALE_LEDGER_INTEGRITY_INTERVAL", time.Hour),
@@ -90,6 +94,9 @@ func Load() (Config, error) {
 			SessionCleanupBatch:     r.int("MOBTALE_SDK_SESSION_CLEANUP_BATCH", 1000),
 			CampaignExpiryInterval:  r.duration("MOBTALE_CAMPAIGN_EXPIRY_INTERVAL", time.Minute),
 			CampaignExpiryBatch:     r.int("MOBTALE_CAMPAIGN_EXPIRY_BATCH", 100),
+			DecisionCleanupInterval: r.duration("MOBTALE_DECISION_LOG_CLEANUP_INTERVAL", time.Hour),
+			DecisionRetention:       r.duration("MOBTALE_DECISION_LOG_RETENTION", 90*24*time.Hour),
+			DecisionCleanupBatch:    r.int("MOBTALE_DECISION_LOG_CLEANUP_BATCH", 1000),
 		},
 	}
 	if cfg.Admin.PageSizeDefault > cfg.Admin.PageSizeMax {

@@ -18,6 +18,7 @@ var sdkHeaders = map[string]string{
 
 type adTargets struct {
 	brandID          string
+	publisherID      string
 	placementID      string
 	otherPlacementID string
 	sessionToken     string
@@ -33,6 +34,7 @@ func (s *testServer) mustAdTargets() adTargets {
 	otherAppID := s.mustCreate("/v1/admin/publishers/"+publisherID+"/apps", `{"name":"Shoply iOS","platform":"ios"}`, "appId")
 	targets := adTargets{
 		brandID:          brandID,
+		publisherID:      publisherID,
 		placementID:      s.mustCreate("/v1/admin/apps/"+appID+"/placements", `{"name":"Earn tab","gigTypes":["video_poll"]}`, "placementId"),
 		otherPlacementID: s.mustCreate("/v1/admin/apps/"+otherAppID+"/placements", `{"name":"Earn tab","gigTypes":["video_poll"]}`, "placementId"),
 	}
@@ -147,4 +149,52 @@ func TestAdRequestsAreOffWithoutASigningKey(t *testing.T) {
 	if req.Code != http.StatusNotFound && req.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("got %d, want the route to be missing", req.Code)
 	}
+}
+
+func TestAdRequestsPastTheLimitAreRefusedWithRetryAfter(t *testing.T) {
+	s := newTestServer(t, testAdminToken)
+	targets := s.mustAdTargets()
+	body := `{"placementId":"` + targets.placementID + `"}`
+	for range testAdRequestLimit {
+		if res := s.adRequest(targets.sessionToken, body); res.Status != http.StatusOK {
+			t.Fatalf("under the limit: %d %v", res.Status, res.Body)
+		}
+	}
+	res := s.adRequest(targets.sessionToken, body)
+	wantError(t, res, http.StatusTooManyRequests, "RATE_LIMITED")
+	if res.Header.Get("Retry-After") == "" || res.Body["retryable"] != true {
+		t.Fatalf("want Retry-After and retryable, got %v %v", res.Header, res.Body)
+	}
+}
+
+func TestBlockedBrandsStayOutOfAdRequests(t *testing.T) {
+	s := newTestServer(t, testAdminToken)
+	targets := s.mustAdTargets()
+	s.mustServingCampaign(targets.brandID, targets.placementID, 1000, 4)
+	publisherID := targets.publisherID
+	base := "/v1/admin/publishers/" + publisherID + "/blocked-brands"
+
+	blocked := s.do(http.MethodPut, base+"/"+targets.brandID, testAdminToken, "")
+	if blocked.Status != http.StatusOK || len(blocked.Body["brandIds"].([]any)) != 1 {
+		t.Fatalf("block: %d %v", blocked.Status, blocked.Body)
+	}
+	res := s.adRequest(targets.sessionToken, `{"placementId":"`+targets.placementID+`"}`)
+	if res.Status != http.StatusOK || len(res.Body["gigs"].([]any)) != 0 {
+		t.Fatalf("blocked brand was offered: %d %v", res.Status, res.Body)
+	}
+	listed := s.do(http.MethodGet, base, testAdminToken, "")
+	if listed.Status != http.StatusOK || listed.Body["brandIds"].([]any)[0] != targets.brandID {
+		t.Fatalf("list: %d %v", listed.Status, listed.Body)
+	}
+	unblocked := s.do(http.MethodDelete, base+"/"+targets.brandID, testAdminToken, "")
+	if unblocked.Status != http.StatusOK || len(unblocked.Body["brandIds"].([]any)) != 0 {
+		t.Fatalf("unblock: %d %v", unblocked.Status, unblocked.Body)
+	}
+	if res := s.adRequest(targets.sessionToken, `{"placementId":"`+targets.placementID+`"}`); len(res.Body["gigs"].([]any)) != 1 {
+		t.Fatalf("unblocked brand not offered: %v", res.Body)
+	}
+
+	wantError(t, s.do(http.MethodPut, base+"/brd_missing", testAdminToken, ""), http.StatusNotFound, "NOT_FOUND")
+	wantError(t, s.do(http.MethodGet, "/v1/admin/publishers/pub_missing/blocked-brands", testAdminToken, ""), http.StatusNotFound, "NOT_FOUND")
+	wantError(t, s.do(http.MethodPut, base+"/"+targets.brandID, "", ""), http.StatusUnauthorized, "INVALID_ADMIN_TOKEN")
 }

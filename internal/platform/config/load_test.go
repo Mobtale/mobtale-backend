@@ -42,6 +42,13 @@ func TestLoadReadsEnvFile(t *testing.T) {
 	if d.MaxGigs != 3 || d.DeliveryTTL != 30*time.Minute || d.EmptyRetryAfter != 30*time.Minute || d.PacingSlackBasisPoints != 1000 || d.SigningKey != "" {
 		t.Fatalf("Decisioning = %+v, want 3 gigs, 30m TTL and retry, 10%% slack and no key", d)
 	}
+	if d.UserDailyCompletionCap != 10 || d.UserCampaignDailyCompletionCap != 1 || d.RateWindow != time.Minute || d.RequestLimit != 30 {
+		t.Fatalf("Decisioning = %+v, want caps 10 and 1, and 30 requests a minute", d)
+	}
+	w := cfg.Worker
+	if w.DecisionCleanupInterval != time.Hour || w.DecisionRetention != 90*24*time.Hour || w.DecisionCleanupBatch != 1000 {
+		t.Fatalf("Worker = %+v, want decision log cleanup hourly, 90 days kept, batches of 1000", w)
+	}
 }
 
 func TestLoadRejectsBadDecisioningSettings(t *testing.T) {

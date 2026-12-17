@@ -102,15 +102,22 @@ func newTestServerWithOptions(t *testing.T, adminToken string, sessionSettings s
 		Decisioning: app.NewDecisioning(pool, tenancy, campaigns, config.Config{
 			Campaigns: config.Campaigns{DayLocation: time.UTC},
 			Decisioning: config.Decisioning{
-				MaxGigs:         3,
-				DeliveryTTL:     30 * time.Minute,
-				EmptyRetryAfter: 30 * time.Minute,
-				SigningKey:      signingKey,
+				MaxGigs:                        3,
+				DeliveryTTL:                    30 * time.Minute,
+				EmptyRetryAfter:                30 * time.Minute,
+				SigningKey:                     signingKey,
+				UserDailyCompletionCap:         10,
+				UserCampaignDailyCompletionCap: 1,
+				RateWindow:                     time.Minute,
+				RequestLimit:                   testAdRequestLimit,
 			},
 		}),
 	})
 	return &testServer{t: t, handler: handler, router: contractRouter(t)}
 }
+
+// testAdRequestLimit is how many ad requests one user may make a minute.
+const testAdRequestLimit = 3
 
 func contractRouter(t *testing.T) routers.Router {
 	t.Helper()

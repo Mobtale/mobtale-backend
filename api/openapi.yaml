@@ -156,6 +156,19 @@ paths:
         for the time of day, plus a configured slack. Every request and every
         gig offered is logged with the price and reward at that moment.
 
+        An offered live gig holds its price against the campaign's budget
+        until the delivery is completed or expires, so the same money is never
+        offered twice. Asking again while a delivery is open returns the same
+        `deliveryId`, at the price and reward first shown. Sandbox sessions
+        hold nothing and are not paced.
+
+        Brands the publisher blocks are never offered. A user may complete
+        each campaign a configured number of times a day; once they have
+        completed the partner's daily number of gigs, `gigs` is empty with
+        `DAILY_CAP_REACHED` and `retryAt` at the start of the next day. Past
+        the per-user request limit the answer is 429 `RATE_LIMITED` with
+        `Retry-After`.
+
         A placement that is unknown or belongs to another app is 404
         `NOT_FOUND`. The server may return fewer gigs than `maxGigs`, up to
         its configured limit. The endpoint is served only when the server has
@@ -601,6 +614,79 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
 
+  /v1/admin/publishers/{publisherId}/blocked-brands:
+    get:
+      tags: [admin]
+      operationId: listBlockedBrands
+      summary: Brands this publisher does not want shown in its apps
+      security:
+        - adminToken: []
+      parameters:
+        - $ref: "#/components/parameters/PublisherId"
+      responses:
+        "200":
+          description: Blocked brands, sorted by id
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BlockedBrands"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/publishers/{publisherId}/blocked-brands/{brandId}:
+    put:
+      tags: [admin]
+      operationId: blockBrand
+      summary: Keep a brand's gigs out of this publisher's apps
+      description: |
+        Takes effect on the next ad request. Blocking a brand that is already
+        blocked changes nothing.
+      security:
+        - adminToken: []
+      parameters:
+        - $ref: "#/components/parameters/PublisherId"
+        - $ref: "#/components/parameters/BrandId"
+      responses:
+        "200":
+          description: Blocked brands after the change
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BlockedBrands"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    delete:
+      tags: [admin]
+      operationId: unblockBrand
+      summary: Let a brand's gigs back into this publisher's apps
+      description: Unblocking a brand that is not blocked changes nothing.
+      security:
+        - adminToken: []
+      parameters:
+        - $ref: "#/components/parameters/PublisherId"
+        - $ref: "#/components/parameters/BrandId"
+      responses:
+        "200":
+          description: Blocked brands after the change
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BlockedBrands"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
   /v1/admin/apps/{appId}/placements:
     post:
       tags: [admin]
@@ -967,6 +1053,12 @@ components:
       required: true
       schema:
         type: string
+    BrandId:
+      name: brandId
+      in: path
+      required: true
+      schema:
+        type: string
     AppId:
       name: appId
       in: path
@@ -1238,6 +1330,17 @@ components:
         createdAt:
           type: string
           format: date-time
+
+    BlockedBrands:
+      type: object
+      required: [publisherId, brandIds]
+      properties:
+        publisherId:
+          type: string
+        brandIds:
+          type: array
+          items:
+            type: string
 
     CreateAppRequest:
       type: object
@@ -1610,7 +1713,10 @@ components:
         emptyReason:
           type: string
           enum: [NO_GIGS, DAILY_CAP_REACHED]
-          description: Set only when `gigs` is empty.
+          description: |
+            Set only when `gigs` is empty. `NO_GIGS`: nothing can serve here
+            now. `DAILY_CAP_REACHED`: the user has completed as many gigs today
+            as the partner allows.
         retryAt:
           type: string
           format: date-time

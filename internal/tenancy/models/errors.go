@@ -8,6 +8,7 @@ var (
 	ErrInvalidEnvironment = errors.New("tenancy: environment must be sandbox or live")
 	ErrInvalidGigTypes    = errors.New("tenancy: gig types must be a non-empty list of known types")
 	ErrPublisherNotFound  = errors.New("tenancy: publisher not found")
+	ErrBrandNotFound      = errors.New("tenancy: brand not found")
 	ErrAppNotFound        = errors.New("tenancy: app not found")
 	ErrPlacementNotFound  = errors.New("tenancy: placement not found")
 	ErrCredentialNotFound = errors.New("tenancy: API credential not found")

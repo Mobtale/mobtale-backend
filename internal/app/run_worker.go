@@ -45,8 +45,10 @@ func RunWorker() int {
 	log.Info("worker started", "env", cfg.Env)
 	sessions := sessionservices.NewSessions(pool, sessionmodels.Settings{TTL: cfg.Session.TTL})
 	var wg sync.WaitGroup
-	campaigns := newCampaigns(pool, tenancyservices.NewTenancy(pool), cfg)
-	wg.Add(3)
+	tenancy := tenancyservices.NewTenancy(pool)
+	campaigns := newCampaigns(pool, tenancy, cfg)
+	decisioning := newDecisioningService(pool, tenancy, campaigns, cfg)
+	wg.Add(4)
 	go func() {
 		defer wg.Done()
 		jobs.RunLedgerIntegrityCheck(ctx, log, ledgerservices.NewLedger(pool), cfg.Worker.LedgerIntegrityInterval)
@@ -58,6 +60,10 @@ func RunWorker() int {
 	go func() {
 		defer wg.Done()
 		jobs.RunCampaignExpiry(ctx, log, campaigns, cfg.Worker.CampaignExpiryInterval, cfg.Worker.CampaignExpiryBatch)
+	}()
+	go func() {
+		defer wg.Done()
+		jobs.RunDecisionLogCleanup(ctx, log, decisioning, cfg.Worker.DecisionCleanupInterval, cfg.Worker.DecisionRetention, cfg.Worker.DecisionCleanupBatch)
 	}()
 	wg.Wait()
 	log.Info("worker stopped")

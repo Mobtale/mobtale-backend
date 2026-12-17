@@ -10,6 +10,8 @@ type Candidate struct {
 	GigType       string
 	PricePaise    int64
 	RewardCredits int64
+	// BudgetPaise is what is left of the campaign's budget.
+	BudgetPaise int64
 	// DailyBudgetPaise is nil when the campaign has no daily cap.
 	DailyBudgetPaise *int64
 	SpentTodayPaise  int64

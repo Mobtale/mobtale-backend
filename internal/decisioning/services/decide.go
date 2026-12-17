@@ -11,8 +11,11 @@ import (
 	"github.com/Mobtale/mobtale-backend/internal/decisioning/rules"
 )
 
-// Decide picks up to maxGigs campaigns for the requester's placement, signs a
-// delivery for each and logs the decision, empty or not, in one transaction.
+// Decide picks up to maxGigs campaigns for the requester's placement and logs
+// the decision, empty or not, in one transaction. A campaign the user already
+// has an open delivery for is offered again with that delivery; any other
+// gets a new signed delivery, whose price a live campaign holds until the
+// delivery expires or is completed.
 func (s *Decisioning) Decide(ctx context.Context, r models.Requester, req models.AdRequest) (models.Decision, error) {
 	if strings.TrimSpace(req.PlacementID) == "" {
 		return models.Decision{}, models.ErrInvalidPlacementID
@@ -32,89 +35,71 @@ func (s *Decisioning) Decide(ctx context.Context, r models.Requester, req models
 
 	// Whole seconds, so the expiry signed into each delivery reads back the same.
 	now := time.Now().UTC().Truncate(time.Second)
-	candidates, err := s.campaigns.ServableCandidates(ctx, placement.ID, now)
+	candidates, err := s.allowedCandidates(ctx, r.PublisherID, placement, now)
 	if err != nil {
-		return models.Decision{}, fmt.Errorf("find candidates: %w", err)
+		return models.Decision{}, err
 	}
-	eligible := make([]models.Candidate, 0, len(candidates))
-	for _, c := range candidates {
-		if rules.AcceptsGigType(placement, c.GigType) && rules.IsOnPace(c, now, s.settings.DayLocation, s.settings.PacingSlackBasisPoints) {
-			eligible = append(eligible, c)
-		}
+	brandNames, err := s.brandNamesOf(ctx, candidates)
+	if err != nil {
+		return models.Decision{}, err
 	}
-	chosen := rules.RankCandidates(eligible)
-	chosen = chosen[:min(len(chosen), maxGigs)]
 
-	brandNames, err := s.chosenBrandNames(ctx, chosen)
+	tx, err := s.pool.Begin(ctx)
 	if err != nil {
+		return models.Decision{}, fmt.Errorf("begin decision: %w", err)
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck
+	if err := repository.LockPartnerUser(ctx, tx, r.PartnerUserID); err != nil {
+		return models.Decision{}, fmt.Errorf("lock user: %w", err)
+	}
+	recent, err := repository.CountRecentDecisions(ctx, tx, r.PartnerUserID, now.Add(-s.settings.RateWindow))
+	if err != nil {
+		return models.Decision{}, fmt.Errorf("count recent ad requests: %w", err)
+	}
+	if err := rules.CheckRateLimit(recent, s.settings.RequestLimit, s.settings.RateWindow, now); err != nil {
 		return models.Decision{}, err
 	}
 
 	record := models.DecisionRecord{
 		ID: rules.NewID(models.IDPrefixDecision), SessionID: r.SessionID, PartnerUserID: r.PartnerUserID,
 		PublisherID: r.PublisherID, AppID: r.AppID, PlacementID: placement.ID, Environment: r.Environment,
-		MaxGigs: maxGigs, CandidateCount: len(eligible), CreatedAt: now,
+		MaxGigs: maxGigs, CreatedAt: now,
 	}
 	decision := models.Decision{ID: record.ID, Gigs: []models.Gig{}}
-	if len(chosen) == 0 {
-		retryAt := now.Add(s.settings.EmptyRetryAfter)
-		record.EmptyReason, decision.EmptyReason, decision.RetryAt = models.EmptyReasonNoGigs, models.EmptyReasonNoGigs, &retryAt
+	dayStart, dayEnd := rules.DayBounds(now, s.settings.DayLocation)
+	completedToday, err := repository.CountCompletionsSince(ctx, tx, r.PartnerUserID, dayStart)
+	if err != nil {
+		return models.Decision{}, fmt.Errorf("count today's completions: %w", err)
 	}
-	deliveries := make([]models.Delivery, len(chosen))
-	for i, c := range chosen {
-		deliveries[i] = models.Delivery{
-			ID: rules.NewID(models.IDPrefixDelivery), DecisionID: record.ID, CampaignID: c.CampaignID,
-			PartnerUserID: r.PartnerUserID, PublisherID: r.PublisherID, AppID: r.AppID, PlacementID: placement.ID,
-			Environment: r.Environment, Rank: i + 1, PricePaise: c.PricePaise, RewardCredits: c.RewardCredits,
-			ExpiresAt: now.Add(s.settings.DeliveryTTL), CreatedAt: now,
+	var offers []models.Offer
+	if rules.HasReachedCap(completedToday, s.settings.UserDailyCompletionCap) {
+		retryAt := dayEnd.UTC()
+		record.EmptyReason, decision.EmptyReason, decision.RetryAt = models.EmptyReasonDailyCapReached, models.EmptyReasonDailyCapReached, &retryAt
+	} else {
+		offers, err = s.chooseOffers(ctx, tx, r, placement.ID, candidates, dayStart, now)
+		if err != nil {
+			return models.Decision{}, err
 		}
-		decision.Gigs = append(decision.Gigs, models.Gig{
-			DeliveryToken:            rules.DeliveryToken(s.settings.SigningKey, deliveries[i]),
-			DeliveryExpiresAt:        deliveries[i].ExpiresAt,
-			BrandName:                brandNames[c.BrandID],
-			EstimatedDurationSeconds: rules.EstimatedDurationSeconds(c.VideoDurationMs),
-			Candidate:                c,
-		})
+		record.CandidateCount = len(offers)
+		offers = offers[:min(len(offers), maxGigs)]
+		if len(offers) == 0 {
+			retryAt := now.Add(s.settings.EmptyRetryAfter)
+			record.EmptyReason, decision.EmptyReason, decision.RetryAt = models.EmptyReasonNoGigs, models.EmptyReasonNoGigs, &retryAt
+		}
 	}
-	if err := s.logDecision(ctx, record, deliveries); err != nil {
-		return models.Decision{}, err
+
+	if err := repository.InsertDecision(ctx, tx, record); err != nil {
+		return models.Decision{}, fmt.Errorf("log decision: %w", err)
+	}
+	for i, offer := range offers {
+		gig, err := s.offerGig(ctx, tx, record, i+1, offer, brandNames)
+		if err != nil {
+			return models.Decision{}, err
+		}
+		decision.Gigs = append(decision.Gigs, gig)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return models.Decision{}, fmt.Errorf("commit decision: %w", err)
 	}
 	return decision, nil
-}
-
-func (s *Decisioning) chosenBrandNames(ctx context.Context, chosen []models.Candidate) (map[string]string, error) {
-	if len(chosen) == 0 {
-		return nil, nil
-	}
-	ids := make([]string, len(chosen))
-	for i, c := range chosen {
-		ids[i] = c.BrandID
-	}
-	names, err := s.brands.BrandNames(ctx, ids)
-	if err != nil {
-		return nil, fmt.Errorf("read brand names: %w", err)
-	}
-	for _, id := range ids {
-		if _, ok := names[id]; !ok {
-			return nil, fmt.Errorf("brand %s of a servable campaign is missing", id)
-		}
-	}
-	return names, nil
-}
-
-func (s *Decisioning) logDecision(ctx context.Context, record models.DecisionRecord, deliveries []models.Delivery) error {
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("begin decision log: %w", err)
-	}
-	defer tx.Rollback(ctx) //nolint:errcheck
-	if err := repository.InsertDecision(ctx, tx, record); err != nil {
-		return fmt.Errorf("log decision: %w", err)
-	}
-	for _, d := range deliveries {
-		if err := repository.InsertDelivery(ctx, tx, d); err != nil {
-			return fmt.Errorf("log delivery: %w", err)
-		}
-	}
-	return tx.Commit(ctx)
 }
