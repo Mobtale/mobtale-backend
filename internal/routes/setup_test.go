@@ -21,6 +21,8 @@ import (
 	"github.com/Mobtale/mobtale-backend/internal/platform/config"
 	"github.com/Mobtale/mobtale-backend/internal/platform/db"
 	"github.com/Mobtale/mobtale-backend/internal/routes"
+	sessionmodels "github.com/Mobtale/mobtale-backend/internal/session/models"
+	sessionservices "github.com/Mobtale/mobtale-backend/internal/session/services"
 	tenancyservices "github.com/Mobtale/mobtale-backend/internal/tenancy/services"
 )
 
@@ -28,6 +30,7 @@ const (
 	testDatabaseURLEnv = "MOBTALE_TEST_DATABASE_URL"
 	testAdminToken     = "test-admin-token"
 	testMaxBodyBytes   = 1 << 16
+	testSessionTTL     = 15 * time.Minute
 )
 
 type testServer struct {
@@ -43,6 +46,16 @@ type testResponse struct {
 }
 
 func newTestServer(t *testing.T, adminToken string) *testServer {
+	t.Helper()
+	return newTestServerWithSessions(t, adminToken, sessionmodels.Settings{
+		TTL:          testSessionTTL,
+		RateWindow:   time.Minute,
+		PerAppLimit:  1000,
+		PerUserLimit: 1000,
+	})
+}
+
+func newTestServerWithSessions(t *testing.T, adminToken string, sessionSettings sessionmodels.Settings) *testServer {
 	t.Helper()
 	url := os.Getenv(testDatabaseURLEnv)
 	if url == "" {
@@ -63,6 +76,7 @@ func newTestServer(t *testing.T, adminToken string) *testServer {
 		MaxBodyBytes:     testMaxBodyBytes,
 		AdminToken:       adminToken,
 		Tenancy:          tenancyservices.NewTenancy(pool),
+		Sessions:         sessionservices.NewSessions(pool, sessionSettings),
 	})
 	return &testServer{t: t, handler: handler, router: contractRouter(t)}
 }
@@ -145,4 +159,17 @@ func wantError(t *testing.T, res testResponse, status int, code string) {
 	if res.Status != status || res.Body["code"] != code {
 		t.Fatalf("got %d %v, want %d %s", res.Status, res.Body, status, code)
 	}
+}
+
+// mustSecret sets up a publisher and app through the admin routes and
+// returns a fresh API secret for them, with its credential id.
+func (s *testServer) mustSecret(environment string) (secret, credentialID string) {
+	s.t.Helper()
+	publisherID := s.mustCreate("/v1/admin/publishers", `{"name":"Shoply"}`, "publisherId")
+	appID := s.mustCreate("/v1/admin/publishers/"+publisherID+"/apps", `{"name":"Shoply Android","platform":"android"}`, "appId")
+	issued := s.do(http.MethodPost, "/v1/admin/apps/"+appID+"/api-credentials", testAdminToken, `{"environment":"`+environment+`"}`)
+	if issued.Status != http.StatusCreated {
+		s.t.Fatalf("issue secret: %d %v", issued.Status, issued.Body)
+	}
+	return issued.Body["secret"].(string), issued.Body["credentialId"].(string)
 }

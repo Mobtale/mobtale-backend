@@ -6,6 +6,7 @@ import (
 
 	"github.com/Mobtale/mobtale-backend/internal/handlers"
 	"github.com/Mobtale/mobtale-backend/internal/platform/httpx"
+	sessionhandlers "github.com/Mobtale/mobtale-backend/internal/session/handlers"
 	tenancyhandlers "github.com/Mobtale/mobtale-backend/internal/tenancy/handlers"
 )
 
@@ -18,6 +19,9 @@ func Build(log *slog.Logger, deps Dependencies) http.Handler {
 
 	partner := tenancyhandlers.NewPartner(deps.Tenancy, log)
 	mux.Handle("GET /v1/partner/me", partner.RequireSecret(http.HandlerFunc(partner.Me)))
+
+	sessions := sessionhandlers.NewSessions(deps.Sessions, log, deps.MaxBodyBytes, sessionPartnerFrom)
+	mux.Handle("POST /v1/sdk/sessions", partner.RequireSecret(http.HandlerFunc(sessions.Create)))
 
 	if deps.AdminToken != "" {
 		admin := tenancyhandlers.NewAdmin(deps.Tenancy, log, deps.MaxBodyBytes)

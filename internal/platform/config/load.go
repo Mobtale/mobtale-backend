@@ -46,8 +46,20 @@ func Load() (Config, error) {
 		Admin: Admin{
 			Token: r.string("MOBTALE_ADMIN_TOKEN", ""),
 		},
+		Session: Session{
+			TTL:          r.duration("MOBTALE_SDK_SESSION_TTL", 15*time.Minute),
+			RateWindow:   r.duration("MOBTALE_SDK_SESSION_RATE_WINDOW", time.Minute),
+			PerAppLimit:  r.int("MOBTALE_SDK_SESSION_PER_APP_LIMIT", 600),
+			PerUserLimit: r.int("MOBTALE_SDK_SESSION_PER_USER_LIMIT", 10),
+		},
+		SDK: SDK{
+			MinVersion: r.version("MOBTALE_SDK_MIN_VERSION", "1.0.0"),
+		},
 		Worker: Worker{
 			LedgerIntegrityInterval: r.duration("MOBTALE_LEDGER_INTEGRITY_INTERVAL", time.Hour),
+			SessionCleanupInterval:  r.duration("MOBTALE_SDK_SESSION_CLEANUP_INTERVAL", time.Hour),
+			SessionRetention:        r.duration("MOBTALE_SDK_SESSION_RETENTION", 24*time.Hour),
+			SessionCleanupBatch:     r.int("MOBTALE_SDK_SESSION_CLEANUP_BATCH", 1000),
 		},
 	}
 	if cfg.Database.URL == "" {

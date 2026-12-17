@@ -12,6 +12,8 @@ import (
 	"github.com/Mobtale/mobtale-backend/internal/platform/db"
 	"github.com/Mobtale/mobtale-backend/internal/platform/logging"
 	"github.com/Mobtale/mobtale-backend/internal/routes"
+	sessionmodels "github.com/Mobtale/mobtale-backend/internal/session/models"
+	sessionservices "github.com/Mobtale/mobtale-backend/internal/session/services"
 	tenancyservices "github.com/Mobtale/mobtale-backend/internal/tenancy/services"
 )
 
@@ -46,6 +48,13 @@ func RunAPI() int {
 		MaxBodyBytes:     cfg.HTTP.MaxBodyBytes,
 		AdminToken:       cfg.Admin.Token,
 		Tenancy:          tenancyservices.NewTenancy(pool),
+		Sessions: sessionservices.NewSessions(pool, sessionmodels.Settings{
+			TTL:          cfg.Session.TTL,
+			RateWindow:   cfg.Session.RateWindow,
+			PerAppLimit:  cfg.Session.PerAppLimit,
+			PerUserLimit: cfg.Session.PerUserLimit,
+		}),
+		MinSDKVersion: cfg.SDK.MinVersion,
 	})
 	server := newHTTPServer(cfg.HTTP, handler)
 	if err := serveUntilStopped(ctx, server, cfg.HTTP.ShutdownTimeout, log); err != nil && !errors.Is(err, http.ErrServerClosed) {

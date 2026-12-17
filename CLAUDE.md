@@ -43,7 +43,10 @@ credit type, one redemption path.
 2. Done: `tenancy` (brands, publishers, apps, placements, hashed API secrets,
    `/v1/admin` setup routes behind `MOBTALE_ADMIN_TOKEN`). Dashboard users and
    roles come with `admin`.
-3. `session`
+3. Done: `session` (`POST /v1/sdk/sessions`, partner users per publisher and
+   environment, hashed tokens, per-app and per-user rate limits, worker
+   cleanup of expired sessions, SDK header and minimum-version check. New SDK
+   routes register through `sdkOnly` in `internal/routes`)
 4. `campaigns`
 5. `decisioning` V0
 6. `events`
