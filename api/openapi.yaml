@@ -149,6 +149,17 @@ paths:
         Each gig carries a signed `deliveryId` bound to this user, partner and
         placement. When there is nothing to show, `gigs` is empty and
         `emptyReason` says why; this is not an error.
+
+        Gigs come best first: the highest price, then the campaign that has
+        spent the smallest share of its daily budget. A campaign with a daily
+        budget is offered only while its spend today stays within its pace
+        for the time of day, plus a configured slack. Every request and every
+        gig offered is logged with the price and reward at that moment.
+
+        A placement that is unknown or belongs to another app is 404
+        `NOT_FOUND`. The server may return fewer gigs than `maxGigs`, up to
+        its configured limit. The endpoint is served only when the server has
+        a delivery signing key configured.
       security:
         - sdkSession: []
       parameters:
@@ -1615,6 +1626,7 @@ components:
         deliveryExpiresAt:
           type: string
           format: date-time
+          description: After this the delivery can no longer be started.
         gigType:
           $ref: "#/components/schemas/GigType"
         brand:

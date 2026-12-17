@@ -18,6 +18,7 @@ import (
 	"github.com/getkin/kin-openapi/routers/legacy"
 
 	"github.com/Mobtale/mobtale-backend/api"
+	"github.com/Mobtale/mobtale-backend/internal/app"
 	campaignmodels "github.com/Mobtale/mobtale-backend/internal/campaigns/models"
 	campaignservices "github.com/Mobtale/mobtale-backend/internal/campaigns/services"
 	ledgerservices "github.com/Mobtale/mobtale-backend/internal/ledger/services"
@@ -37,6 +38,7 @@ const (
 	testCreditValuePaise = 100
 	testPageSizeDefault  = 20
 	testPageSizeMax      = 100
+	testSigningKey       = "routes-test-delivery-signing-key-0123456789"
 )
 
 type testServer struct {
@@ -63,6 +65,12 @@ func newTestServer(t *testing.T, adminToken string) *testServer {
 
 func newTestServerWithSessions(t *testing.T, adminToken string, sessionSettings sessionmodels.Settings) *testServer {
 	t.Helper()
+	return newTestServerWithOptions(t, adminToken, sessionSettings, testSigningKey)
+}
+
+// An empty signingKey builds the API the way it starts without one: no ad requests.
+func newTestServerWithOptions(t *testing.T, adminToken string, sessionSettings sessionmodels.Settings, signingKey string) *testServer {
+	t.Helper()
 	url := os.Getenv(testDatabaseURLEnv)
 	if url == "" {
 		t.Skip(testDatabaseURLEnv + " not set")
@@ -77,6 +85,12 @@ func newTestServerWithSessions(t *testing.T, adminToken string, sessionSettings 
 		t.Fatal(err)
 	}
 	tenancy := tenancyservices.NewTenancy(pool)
+	campaigns := campaignservices.NewCampaigns(pool, ledgerservices.NewLedger(pool), tenancy, campaignmodels.Settings{
+		CreditValuePaise: testCreditValuePaise,
+		DayLocation:      time.UTC,
+		PageSizeDefault:  testPageSizeDefault,
+		PageSizeMax:      testPageSizeMax,
+	})
 	handler := routes.Build(slog.New(slog.NewTextHandler(io.Discard, nil)), routes.Dependencies{
 		Pool:             pool,
 		ReadinessTimeout: time.Second,
@@ -84,11 +98,15 @@ func newTestServerWithSessions(t *testing.T, adminToken string, sessionSettings 
 		AdminToken:       adminToken,
 		Tenancy:          tenancy,
 		Sessions:         sessionservices.NewSessions(pool, sessionSettings),
-		Campaigns: campaignservices.NewCampaigns(pool, ledgerservices.NewLedger(pool), tenancy, campaignmodels.Settings{
-			CreditValuePaise: testCreditValuePaise,
-			DayLocation:      time.UTC,
-			PageSizeDefault:  testPageSizeDefault,
-			PageSizeMax:      testPageSizeMax,
+		Campaigns:        campaigns,
+		Decisioning: app.NewDecisioning(pool, tenancy, campaigns, config.Config{
+			Campaigns: config.Campaigns{DayLocation: time.UTC},
+			Decisioning: config.Decisioning{
+				MaxGigs:         3,
+				DeliveryTTL:     30 * time.Minute,
+				EmptyRetryAfter: 30 * time.Minute,
+				SigningKey:      signingKey,
+			},
 		}),
 	})
 	return &testServer{t: t, handler: handler, router: contractRouter(t)}
@@ -111,7 +129,15 @@ func contractRouter(t *testing.T) routers.Router {
 // Sends a request through the real routes and checks the response against api/openapi.yaml.
 func (s *testServer) do(method, path, bearer, rawBody string) testResponse {
 	s.t.Helper()
+	return s.doWithHeaders(method, path, bearer, rawBody, nil)
+}
+
+func (s *testServer) doWithHeaders(method, path, bearer, rawBody string, headers map[string]string) testResponse {
+	s.t.Helper()
 	req := httptest.NewRequest(method, path, bytes.NewBufferString(rawBody))
+	for name, value := range headers {
+		req.Header.Set(name, value)
+	}
 	if rawBody != "" {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -185,4 +211,13 @@ func (s *testServer) mustSecret(environment string) (secret, credentialID string
 		s.t.Fatalf("issue secret: %d %v", issued.Status, issued.Body)
 	}
 	return issued.Body["secret"].(string), issued.Body["credentialId"].(string)
+}
+
+// doRaw skips the contract check, for routes that are deliberately not served.
+func (s *testServer) doRaw(method, path, rawBody string) *httptest.ResponseRecorder {
+	s.t.Helper()
+	req := httptest.NewRequest(method, path, bytes.NewBufferString(rawBody))
+	rec := httptest.NewRecorder()
+	s.handler.ServeHTTP(rec, req)
+	return rec
 }

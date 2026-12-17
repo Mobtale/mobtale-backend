@@ -6,11 +6,21 @@ import (
 	"time"
 )
 
-const defaultEnvFile = ".env"
+const (
+	defaultEnvFile = ".env"
+	// maxGigsInContract is the most gigs api/openapi.yaml lets one ad request return.
+	maxGigsInContract = 3
+	fullBasisPoints   = 10_000
+	// minSigningKeyLength keeps an HMAC-SHA256 key at 256 bits or more.
+	minSigningKeyLength = 32
+)
 
 var (
 	ErrMissingDatabaseURL      = errors.New("config: MOBTALE_DATABASE_URL is required")
 	ErrPageSizeDefaultAboveMax = errors.New("config: MOBTALE_ADMIN_PAGE_SIZE_DEFAULT must not be above MOBTALE_ADMIN_PAGE_SIZE_MAX")
+	ErrDecisionMaxGigsRange    = errors.New("config: MOBTALE_DECISION_MAX_GIGS must be 1 to 3")
+	ErrPacingSlackRange        = errors.New("config: MOBTALE_PACING_SLACK_BASIS_POINTS must be 0 to 10000")
+	ErrSigningKeyTooShort      = errors.New("config: MOBTALE_DELIVERY_SIGNING_KEY must be at least 32 characters when set")
 )
 
 // Load reads .env (or the file named by MOBTALE_ENV_FILE), then the
@@ -66,6 +76,13 @@ func Load() (Config, error) {
 		Campaigns: Campaigns{
 			DayLocation: r.location("MOBTALE_CAMPAIGN_DAY_TIMEZONE", "Asia/Kolkata"),
 		},
+		Decisioning: Decisioning{
+			MaxGigs:                r.int("MOBTALE_DECISION_MAX_GIGS", 3),
+			DeliveryTTL:            r.duration("MOBTALE_DELIVERY_TTL", 30*time.Minute),
+			EmptyRetryAfter:        r.duration("MOBTALE_DECISION_EMPTY_RETRY_AFTER", 30*time.Minute),
+			PacingSlackBasisPoints: r.int("MOBTALE_PACING_SLACK_BASIS_POINTS", 1000),
+			SigningKey:             r.string("MOBTALE_DELIVERY_SIGNING_KEY", ""),
+		},
 		Worker: Worker{
 			LedgerIntegrityInterval: r.duration("MOBTALE_LEDGER_INTEGRITY_INTERVAL", time.Hour),
 			SessionCleanupInterval:  r.duration("MOBTALE_SDK_SESSION_CLEANUP_INTERVAL", time.Hour),
@@ -77,6 +94,15 @@ func Load() (Config, error) {
 	}
 	if cfg.Admin.PageSizeDefault > cfg.Admin.PageSizeMax {
 		r.errs = append(r.errs, ErrPageSizeDefaultAboveMax)
+	}
+	if cfg.Decisioning.MaxGigs < 1 || cfg.Decisioning.MaxGigs > maxGigsInContract {
+		r.errs = append(r.errs, ErrDecisionMaxGigsRange)
+	}
+	if cfg.Decisioning.PacingSlackBasisPoints < 0 || cfg.Decisioning.PacingSlackBasisPoints > fullBasisPoints {
+		r.errs = append(r.errs, ErrPacingSlackRange)
+	}
+	if key := cfg.Decisioning.SigningKey; key != "" && len(key) < minSigningKeyLength {
+		r.errs = append(r.errs, ErrSigningKeyTooShort)
 	}
 	if cfg.Database.URL == "" {
 		r.errs = append(r.errs, ErrMissingDatabaseURL)

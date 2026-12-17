@@ -9,6 +9,7 @@ var (
 	ErrInvalidGigTypes    = errors.New("tenancy: gig types must be a non-empty list of known types")
 	ErrPublisherNotFound  = errors.New("tenancy: publisher not found")
 	ErrAppNotFound        = errors.New("tenancy: app not found")
+	ErrPlacementNotFound  = errors.New("tenancy: placement not found")
 	ErrCredentialNotFound = errors.New("tenancy: API credential not found")
 	ErrInvalidSecret      = errors.New("tenancy: API secret is unknown or revoked")
 )

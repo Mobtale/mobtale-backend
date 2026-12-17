@@ -6,6 +6,7 @@ import (
 
 	campaignhandlers "github.com/Mobtale/mobtale-backend/internal/campaigns/handlers"
 	campaignmodels "github.com/Mobtale/mobtale-backend/internal/campaigns/models"
+	decisioninghandlers "github.com/Mobtale/mobtale-backend/internal/decisioning/handlers"
 	"github.com/Mobtale/mobtale-backend/internal/handlers"
 	"github.com/Mobtale/mobtale-backend/internal/platform/httpx"
 	sessionhandlers "github.com/Mobtale/mobtale-backend/internal/session/handlers"
@@ -24,6 +25,11 @@ func Build(log *slog.Logger, deps Dependencies) http.Handler {
 
 	sessions := sessionhandlers.NewSessions(deps.Sessions, log, deps.MaxBodyBytes, sessionPartnerFrom)
 	mux.Handle("POST /v1/sdk/sessions", partner.RequireSecret(http.HandlerFunc(sessions.Create)))
+
+	if deps.Decisioning != nil {
+		adRequests := decisioninghandlers.NewAdRequests(deps.Decisioning, log, deps.MaxBodyBytes, decisioningRequesterFrom)
+		mux.Handle("POST /v1/ad-requests", sdkOnly(deps.MinSDKVersion, sessions, http.HandlerFunc(adRequests.Create)))
+	}
 
 	if deps.AdminToken != "" {
 		admin := tenancyhandlers.NewAdmin(deps.Tenancy, log, deps.MaxBodyBytes)
