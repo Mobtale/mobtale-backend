@@ -34,7 +34,7 @@ credit type, one redemption path.
 
 ## Next, in order
 
-1. `api/openapi.yaml` for the pilot endpoints: `POST /v1/sdk/sessions`,
+1. Done: `api/openapi.yaml` for the pilot endpoints (validated by `api/openapi_spec_test.go`; change the spec before the handler): `POST /v1/sdk/sessions`,
    `GET /v1/partner/config`, `POST /v1/ad-requests`,
    `POST /v1/engagement-sessions`, `POST /v1/engagements/{id}/complete`,
    `GET /v1/credits/balance`, `GET /v1/credits/transactions`,
