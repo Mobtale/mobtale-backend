@@ -12,4 +12,11 @@ type Worker struct {
 	DecisionCleanupInterval time.Duration
 	DecisionRetention       time.Duration
 	DecisionCleanupBatch    int
+	EventCleanupInterval    time.Duration
+	EventRetention          time.Duration
+	EventCleanupBatch       int
+	EventRollupInterval     time.Duration
+	// EventRollupLookback reaches back past midnight, so the run after it
+	// still finishes the day before.
+	EventRollupLookback time.Duration
 }

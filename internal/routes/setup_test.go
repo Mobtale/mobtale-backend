@@ -21,6 +21,7 @@ import (
 	"github.com/Mobtale/mobtale-backend/internal/app"
 	campaignmodels "github.com/Mobtale/mobtale-backend/internal/campaigns/models"
 	campaignservices "github.com/Mobtale/mobtale-backend/internal/campaigns/services"
+	eventservices "github.com/Mobtale/mobtale-backend/internal/events/services"
 	ledgerservices "github.com/Mobtale/mobtale-backend/internal/ledger/services"
 	"github.com/Mobtale/mobtale-backend/internal/platform/config"
 	"github.com/Mobtale/mobtale-backend/internal/platform/db"
@@ -45,6 +46,8 @@ type testServer struct {
 	t       *testing.T
 	handler http.Handler
 	router  routers.Router
+	// events lets a test run the worker's rollup the way the worker would.
+	events *eventservices.Events
 }
 
 type testResponse struct {
@@ -91,6 +94,26 @@ func newTestServerWithOptions(t *testing.T, adminToken string, sessionSettings s
 		PageSizeDefault:  testPageSizeDefault,
 		PageSizeMax:      testPageSizeMax,
 	})
+	decisioning := app.NewDecisioning(pool, tenancy, campaigns, config.Config{
+		Campaigns: config.Campaigns{DayLocation: time.UTC},
+		Decisioning: config.Decisioning{
+			MaxGigs:                        3,
+			DeliveryTTL:                    30 * time.Minute,
+			EmptyRetryAfter:                30 * time.Minute,
+			SigningKey:                     signingKey,
+			UserDailyCompletionCap:         10,
+			UserCampaignDailyCompletionCap: 1,
+			RateWindow:                     time.Minute,
+			RequestLimit:                   testAdRequestLimit,
+		},
+	})
+	events := app.NewEvents(pool, decisioning, config.Config{
+		Campaigns: config.Campaigns{DayLocation: time.UTC},
+		Events: config.Events{
+			MaxBatchEvents: 100, MaxPropertiesBytes: 2048, MaxPropertyKeys: 20, MaxPropertyStringLength: 256,
+			RateWindow: time.Minute, SessionLimit: testEventLimit, MaxSummaryDays: testSummaryMaxDays,
+		},
+	})
 	handler := routes.Build(slog.New(slog.NewTextHandler(io.Discard, nil)), routes.Dependencies{
 		Pool:             pool,
 		ReadinessTimeout: time.Second,
@@ -99,25 +122,20 @@ func newTestServerWithOptions(t *testing.T, adminToken string, sessionSettings s
 		Tenancy:          tenancy,
 		Sessions:         sessionservices.NewSessions(pool, sessionSettings),
 		Campaigns:        campaigns,
-		Decisioning: app.NewDecisioning(pool, tenancy, campaigns, config.Config{
-			Campaigns: config.Campaigns{DayLocation: time.UTC},
-			Decisioning: config.Decisioning{
-				MaxGigs:                        3,
-				DeliveryTTL:                    30 * time.Minute,
-				EmptyRetryAfter:                30 * time.Minute,
-				SigningKey:                     signingKey,
-				UserDailyCompletionCap:         10,
-				UserCampaignDailyCompletionCap: 1,
-				RateWindow:                     time.Minute,
-				RequestLimit:                   testAdRequestLimit,
-			},
-		}),
+		Decisioning:      decisioning,
+		Events:           events,
 	})
-	return &testServer{t: t, handler: handler, router: contractRouter(t)}
+	return &testServer{t: t, handler: handler, router: contractRouter(t), events: events}
 }
 
 // testAdRequestLimit is how many ad requests one user may make a minute.
 const testAdRequestLimit = 3
+
+// testEventLimit is how many events one SDK session may send a minute.
+const testEventLimit = 5
+
+// testSummaryMaxDays is the longest range one event summaries request may cover.
+const testSummaryMaxDays = 31
 
 func contractRouter(t *testing.T) routers.Router {
 	t.Helper()

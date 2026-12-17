@@ -62,6 +62,7 @@ func RunAPI() int {
 		}),
 		Campaigns:     campaigns,
 		Decisioning:   decisioning,
+		Events:        NewEvents(pool, decisioning, cfg),
 		MinSDKVersion: cfg.SDK.MinVersion,
 	})
 	server := newHTTPServer(cfg.HTTP, handler)

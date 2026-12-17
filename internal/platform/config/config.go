@@ -14,4 +14,5 @@ type Config struct {
 	Credits     Credits
 	Campaigns   Campaigns
 	Decisioning Decisioning
+	Events      Events
 }

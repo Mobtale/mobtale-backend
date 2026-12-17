@@ -60,12 +60,12 @@ internal/ledger/
 | `session` | Partner secret → short-lived user session token | Done |
 | `campaigns` | Lifecycle, budgets (funded and refunded via ledger), daily budgets, schedules, creatives, admin list | Done |
 | `decisioning` | Eligibility filters (schedule, budgets, placement, daily pacing, blocked brands, user caps) + ranking, budget held by open deliveries, signed `delivery_id`, decision and delivery log, rate limit | Done (V0) |
-| `events` | Batched SDK events, dedupe by session + sequence | Next |
-| `verification` | Start token, completion checks, fraud flags | Planned |
+| `events` | Batched SDK analytics events, dedupe by session + sequence, linked to signed deliveries, per-session rate limit, retention cleanup, daily summaries rolled up by the worker and served to admins | Done |
+| `verification` | Start token, completion checks, fraud flags | Next |
 | `credits` | Partner-scoped balances, history, expiry, reversals | Planned |
 | `redemption` | Reserve → confirm / cancel | Planned |
 | `webhooks` | Signed outbox to partner backends | Planned |
-| `reporting` | Dashboard numbers from rollups | Planned |
+| `reporting` | Dashboard numbers from rollups (event summaries already exist in `events`) | Planned |
 | `admin` | Approvals, emergency stop, audit | Planned |
 
 ## Lifecycle of one gig

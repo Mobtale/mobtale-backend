@@ -48,7 +48,8 @@ func RunWorker() int {
 	tenancy := tenancyservices.NewTenancy(pool)
 	campaigns := newCampaigns(pool, tenancy, cfg)
 	decisioning := newDecisioningService(pool, tenancy, campaigns, cfg)
-	wg.Add(4)
+	events := NewEvents(pool, nil, cfg)
+	wg.Add(6)
 	go func() {
 		defer wg.Done()
 		jobs.RunLedgerIntegrityCheck(ctx, log, ledgerservices.NewLedger(pool), cfg.Worker.LedgerIntegrityInterval)
@@ -64,6 +65,14 @@ func RunWorker() int {
 	go func() {
 		defer wg.Done()
 		jobs.RunDecisionLogCleanup(ctx, log, decisioning, cfg.Worker.DecisionCleanupInterval, cfg.Worker.DecisionRetention, cfg.Worker.DecisionCleanupBatch)
+	}()
+	go func() {
+		defer wg.Done()
+		jobs.RunEventCleanup(ctx, log, events, cfg.Worker.EventCleanupInterval, cfg.Worker.EventRetention, cfg.Worker.EventCleanupBatch)
+	}()
+	go func() {
+		defer wg.Done()
+		jobs.RunEventRollup(ctx, log, events, cfg.Worker.EventRollupInterval, cfg.Worker.EventRollupLookback)
 	}()
 	wg.Wait()
 	log.Info("worker stopped")

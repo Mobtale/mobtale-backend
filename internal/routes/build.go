@@ -7,6 +7,7 @@ import (
 	campaignhandlers "github.com/Mobtale/mobtale-backend/internal/campaigns/handlers"
 	campaignmodels "github.com/Mobtale/mobtale-backend/internal/campaigns/models"
 	decisioninghandlers "github.com/Mobtale/mobtale-backend/internal/decisioning/handlers"
+	eventhandlers "github.com/Mobtale/mobtale-backend/internal/events/handlers"
 	"github.com/Mobtale/mobtale-backend/internal/handlers"
 	"github.com/Mobtale/mobtale-backend/internal/platform/httpx"
 	sessionhandlers "github.com/Mobtale/mobtale-backend/internal/session/handlers"
@@ -31,6 +32,9 @@ func Build(log *slog.Logger, deps Dependencies) http.Handler {
 		mux.Handle("POST /v1/ad-requests", sdkOnly(deps.MinSDKVersion, sessions, http.HandlerFunc(adRequests.Create)))
 	}
 
+	eventBatches := eventhandlers.NewBatches(deps.Events, log, deps.MaxBodyBytes, eventsRequesterFrom)
+	mux.Handle("POST /v1/events:batch", sdkOnly(deps.MinSDKVersion, sessions, http.HandlerFunc(eventBatches.Create)))
+
 	if deps.AdminToken != "" {
 		admin := tenancyhandlers.NewAdmin(deps.Tenancy, log, deps.MaxBodyBytes)
 		adminOnly := func(h http.HandlerFunc) http.Handler { return tenancyhandlers.RequireAdminToken(deps.AdminToken, h) }
@@ -52,6 +56,9 @@ func Build(log *slog.Logger, deps Dependencies) http.Handler {
 		for _, action := range []string{campaignmodels.ActionApprove, campaignmodels.ActionPause, campaignmodels.ActionResume, campaignmodels.ActionEnd} {
 			mux.Handle("POST /v1/admin/campaigns/{campaignId}/"+action, adminOnly(campaigns.ChangeStatus(action)))
 		}
+
+		reports := eventhandlers.NewReports(deps.Events, log)
+		mux.Handle("GET /v1/admin/reports/events", adminOnly(reports.Summaries))
 	}
 
 	return httpx.WithRecover(log, httpx.WithRequestID(httpx.WithAccessLog(log, mux)))
