@@ -72,6 +72,10 @@ What the tests prove (`internal/ledger/services/*_test.go`):
 
 Everything comes from environment variables with safe defaults; see
 `.env.example` for the full list. Only `MOBTALE_DATABASE_URL` is required.
+The API and worker also read a `.env` file from the directory they start in
+(or the file named by `MOBTALE_ENV_FILE`); real environment variables win over
+it. A value that can't be read stops startup with the setting's name. The
+local Docker stack takes its passwords and ports from the same `.env`.
 
 ## Working on this repo with Claude
 
