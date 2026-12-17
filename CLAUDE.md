@@ -47,7 +47,10 @@ credit type, one redemption path.
    environment, hashed tokens, per-app and per-user rate limits, worker
    cleanup of expired sessions, SDK header and minimum-version check. New SDK
    routes register through `sdkOnly` in `internal/routes`)
-4. `campaigns`
+4. Done: `campaigns` (admin routes to create, view, fund through the ledger,
+   approve, pause, resume and end; approve and resume need budget for one
+   engagement; reward must be worth less than the price,
+   `MOBTALE_CREDIT_VALUE_PAISE`)
 5. `decisioning` V0
 6. `events`
 7. `verification` + `credits`

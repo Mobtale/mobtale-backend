@@ -37,6 +37,6 @@ jobs:
       - name: Format
         run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
       - name: Test
-        run: go test -race -count=1 ./...
+        run: go test -race -count=1 -p 1 ./...
       - name: Build
         run: go build -o bin/ ./cmd/api ./cmd/worker

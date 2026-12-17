@@ -8,7 +8,10 @@ import (
 
 const defaultEnvFile = ".env"
 
-var ErrMissingDatabaseURL = errors.New("config: MOBTALE_DATABASE_URL is required")
+var (
+	ErrMissingDatabaseURL      = errors.New("config: MOBTALE_DATABASE_URL is required")
+	ErrPageSizeDefaultAboveMax = errors.New("config: MOBTALE_ADMIN_PAGE_SIZE_DEFAULT must not be above MOBTALE_ADMIN_PAGE_SIZE_MAX")
+)
 
 // Load reads .env (or the file named by MOBTALE_ENV_FILE), then the
 // environment. Real environment variables override the file.
@@ -44,7 +47,9 @@ func Load() (Config, error) {
 			PingTimeout:     r.duration("MOBTALE_DB_PING_TIMEOUT", 5*time.Second),
 		},
 		Admin: Admin{
-			Token: r.string("MOBTALE_ADMIN_TOKEN", ""),
+			Token:           r.string("MOBTALE_ADMIN_TOKEN", ""),
+			PageSizeDefault: r.int("MOBTALE_ADMIN_PAGE_SIZE_DEFAULT", 20),
+			PageSizeMax:     r.int("MOBTALE_ADMIN_PAGE_SIZE_MAX", 100),
 		},
 		Session: Session{
 			TTL:          r.duration("MOBTALE_SDK_SESSION_TTL", 15*time.Minute),
@@ -55,12 +60,23 @@ func Load() (Config, error) {
 		SDK: SDK{
 			MinVersion: r.version("MOBTALE_SDK_MIN_VERSION", "1.0.0"),
 		},
+		Credits: Credits{
+			ValuePaise: int64(r.int("MOBTALE_CREDIT_VALUE_PAISE", 100)),
+		},
+		Campaigns: Campaigns{
+			DayLocation: r.location("MOBTALE_CAMPAIGN_DAY_TIMEZONE", "Asia/Kolkata"),
+		},
 		Worker: Worker{
 			LedgerIntegrityInterval: r.duration("MOBTALE_LEDGER_INTEGRITY_INTERVAL", time.Hour),
 			SessionCleanupInterval:  r.duration("MOBTALE_SDK_SESSION_CLEANUP_INTERVAL", time.Hour),
 			SessionRetention:        r.duration("MOBTALE_SDK_SESSION_RETENTION", 24*time.Hour),
 			SessionCleanupBatch:     r.int("MOBTALE_SDK_SESSION_CLEANUP_BATCH", 1000),
+			CampaignExpiryInterval:  r.duration("MOBTALE_CAMPAIGN_EXPIRY_INTERVAL", time.Minute),
+			CampaignExpiryBatch:     r.int("MOBTALE_CAMPAIGN_EXPIRY_BATCH", 100),
 		},
+	}
+	if cfg.Admin.PageSizeDefault > cfg.Admin.PageSizeMax {
+		r.errs = append(r.errs, ErrPageSizeDefaultAboveMax)
 	}
 	if cfg.Database.URL == "" {
 		r.errs = append(r.errs, ErrMissingDatabaseURL)

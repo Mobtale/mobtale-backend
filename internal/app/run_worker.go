@@ -14,6 +14,7 @@ import (
 	"github.com/Mobtale/mobtale-backend/internal/platform/logging"
 	sessionmodels "github.com/Mobtale/mobtale-backend/internal/session/models"
 	sessionservices "github.com/Mobtale/mobtale-backend/internal/session/services"
+	tenancyservices "github.com/Mobtale/mobtale-backend/internal/tenancy/services"
 )
 
 func RunWorker() int {
@@ -44,7 +45,8 @@ func RunWorker() int {
 	log.Info("worker started", "env", cfg.Env)
 	sessions := sessionservices.NewSessions(pool, sessionmodels.Settings{TTL: cfg.Session.TTL})
 	var wg sync.WaitGroup
-	wg.Add(2)
+	campaigns := newCampaigns(pool, tenancyservices.NewTenancy(pool), cfg)
+	wg.Add(3)
 	go func() {
 		defer wg.Done()
 		jobs.RunLedgerIntegrityCheck(ctx, log, ledgerservices.NewLedger(pool), cfg.Worker.LedgerIntegrityInterval)
@@ -52,6 +54,10 @@ func RunWorker() int {
 	go func() {
 		defer wg.Done()
 		jobs.RunSessionCleanup(ctx, log, sessions, cfg.Worker.SessionCleanupInterval, cfg.Worker.SessionRetention, cfg.Worker.SessionCleanupBatch)
+	}()
+	go func() {
+		defer wg.Done()
+		jobs.RunCampaignExpiry(ctx, log, campaigns, cfg.Worker.CampaignExpiryInterval, cfg.Worker.CampaignExpiryBatch)
 	}()
 	wg.Wait()
 	log.Info("worker stopped")

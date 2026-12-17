@@ -4,6 +4,8 @@ import (
 	"log/slog"
 	"net/http"
 
+	campaignhandlers "github.com/Mobtale/mobtale-backend/internal/campaigns/handlers"
+	campaignmodels "github.com/Mobtale/mobtale-backend/internal/campaigns/models"
 	"github.com/Mobtale/mobtale-backend/internal/handlers"
 	"github.com/Mobtale/mobtale-backend/internal/platform/httpx"
 	sessionhandlers "github.com/Mobtale/mobtale-backend/internal/session/handlers"
@@ -32,6 +34,15 @@ func Build(log *slog.Logger, deps Dependencies) http.Handler {
 		mux.Handle("POST /v1/admin/apps/{appId}/placements", adminOnly(admin.CreatePlacement))
 		mux.Handle("POST /v1/admin/apps/{appId}/api-credentials", adminOnly(admin.IssueAPICredential))
 		mux.Handle("POST /v1/admin/api-credentials/{credentialId}/revoke", adminOnly(admin.RevokeAPICredential))
+
+		campaigns := campaignhandlers.NewAdmin(deps.Campaigns, log, deps.MaxBodyBytes)
+		mux.Handle("POST /v1/admin/campaigns", adminOnly(campaigns.Create))
+		mux.Handle("GET /v1/admin/campaigns", adminOnly(campaigns.List))
+		mux.Handle("GET /v1/admin/campaigns/{campaignId}", adminOnly(campaigns.Get))
+		mux.Handle("POST /v1/admin/campaigns/{campaignId}/fund", adminOnly(campaigns.Fund))
+		for _, action := range []string{campaignmodels.ActionApprove, campaignmodels.ActionPause, campaignmodels.ActionResume, campaignmodels.ActionEnd} {
+			mux.Handle("POST /v1/admin/campaigns/{campaignId}/"+action, adminOnly(campaigns.ChangeStatus(action)))
+		}
 	}
 
 	return httpx.WithRecover(log, httpx.WithRequestID(httpx.WithAccessLog(log, mux)))

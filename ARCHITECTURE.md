@@ -58,8 +58,8 @@ internal/ledger/
 | `ledger` | Double-entry money: accounts, balanced idempotent transactions, integrity | Done |
 | `tenancy` | Brands, publishers, apps, placements, roles, API credentials | Done (roles with `admin`) |
 | `session` | Partner secret → short-lived user session token | Done |
-| `campaigns` | Lifecycle, budgets (funded via ledger), schedules, creatives | Next |
-| `decisioning` | Eligibility filters + scoring, signed `delivery_id`, decision log | Planned |
+| `campaigns` | Lifecycle, budgets (funded and refunded via ledger), daily budgets, schedules, creatives, admin list | Done |
+| `decisioning` | Eligibility filters + scoring, signed `delivery_id`, decision log | Next |
 | `events` | Batched SDK events, dedupe by session + sequence | Planned |
 | `verification` | Start token, completion checks, fraud flags | Planned |
 | `credits` | Partner-scoped balances, history, expiry, reversals | Planned |
@@ -83,6 +83,8 @@ internal/ledger/
 11. User spends credits at the publisher's checkout.
 12. Publisher backend reserves then confirms → `redemption` + `ledger`.
 13. Reporting and monthly settlement → `reporting`, worker.
+14. Campaign ends (by an admin, or the worker once `endsAt` passes) → the
+    budget left goes back to brand cash in the same transaction.
 
 ## Money model
 
@@ -98,6 +100,7 @@ of the remainder:
 | Fund | brand_cash −50000, campaign_budget +50000 |
 | Verified engagement | campaign_budget −1000, user_credits +400, publisher_payable +300, mobtale_revenue +300 |
 | Redeem | user_credits −400, redeemed_credits +400 |
+| Campaign ends with 12000 left | campaign_budget −12000, brand_cash +12000 |
 | Settle (monthly) | publisher_payable and redeemed_credits paid out to the publisher |
 
 Guarantees: entries sum to zero; one idempotency key moves money once;

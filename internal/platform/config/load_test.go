@@ -8,7 +8,8 @@ import (
 )
 
 func TestLoadReadsEnvFile(t *testing.T) {
-	unsetEnv(t, "MOBTALE_DATABASE_URL", "MOBTALE_HTTP_READ_TIMEOUT", "MOBTALE_ADMIN_TOKEN", "MOBTALE_SDK_SESSION_TTL", "MOBTALE_SDK_SESSION_PER_USER_LIMIT", "MOBTALE_SDK_MIN_VERSION")
+	unsetEnv(t, "MOBTALE_DATABASE_URL", "MOBTALE_HTTP_READ_TIMEOUT", "MOBTALE_ADMIN_TOKEN", "MOBTALE_SDK_SESSION_TTL", "MOBTALE_SDK_SESSION_PER_USER_LIMIT", "MOBTALE_SDK_MIN_VERSION", "MOBTALE_CREDIT_VALUE_PAISE",
+		"MOBTALE_CAMPAIGN_DAY_TIMEZONE", "MOBTALE_ADMIN_PAGE_SIZE_DEFAULT", "MOBTALE_ADMIN_PAGE_SIZE_MAX", "MOBTALE_CAMPAIGN_EXPIRY_INTERVAL", "MOBTALE_CAMPAIGN_EXPIRY_BATCH")
 	t.Setenv("MOBTALE_ENV_FILE", writeEnvFile(t, "MOBTALE_DATABASE_URL=postgres://from-file\nMOBTALE_HTTP_READ_TIMEOUT=30s\nMOBTALE_ADMIN_TOKEN=file-token\n"))
 
 	cfg, err := Load()
@@ -23,6 +24,31 @@ func TestLoadReadsEnvFile(t *testing.T) {
 	}
 	if cfg.SDK.MinVersion.Major != 1 || cfg.SDK.MinVersion.Minor != 0 || cfg.SDK.MinVersion.Patch != 0 {
 		t.Fatalf("SDK.MinVersion = %+v, want 1.0.0", cfg.SDK.MinVersion)
+	}
+	if cfg.Credits.ValuePaise != 100 {
+		t.Fatalf("Credits.ValuePaise = %d, want 100 (1 credit = Rs 1)", cfg.Credits.ValuePaise)
+	}
+	if cfg.Campaigns.DayLocation.String() != "Asia/Kolkata" {
+		t.Fatalf("Campaigns.DayLocation = %v, want Asia/Kolkata", cfg.Campaigns.DayLocation)
+	}
+	if cfg.Admin.PageSizeDefault != 20 || cfg.Admin.PageSizeMax != 100 {
+		t.Fatalf("Admin page sizes = %d/%d, want 20/100", cfg.Admin.PageSizeDefault, cfg.Admin.PageSizeMax)
+	}
+	if cfg.Worker.CampaignExpiryInterval != time.Minute || cfg.Worker.CampaignExpiryBatch != 100 {
+		t.Fatalf("Worker = %+v, want campaign expiry every 1m in batches of 100", cfg.Worker)
+	}
+}
+
+func TestLoadRejectsUnknownTimeZoneAndBadPageSizes(t *testing.T) {
+	t.Setenv("MOBTALE_ENV_FILE", writeEnvFile(t, ""))
+	t.Setenv("MOBTALE_DATABASE_URL", "postgres://x")
+	t.Setenv("MOBTALE_CAMPAIGN_DAY_TIMEZONE", "Mars/Olympus")
+	t.Setenv("MOBTALE_ADMIN_PAGE_SIZE_DEFAULT", "200")
+	t.Setenv("MOBTALE_ADMIN_PAGE_SIZE_MAX", "100")
+
+	_, err := Load()
+	if err == nil || !strings.Contains(err.Error(), "MOBTALE_CAMPAIGN_DAY_TIMEZONE") || !errors.Is(err, ErrPageSizeDefaultAboveMax) {
+		t.Fatalf("err = %v, want it to name the time zone and the page sizes", err)
 	}
 }
 
