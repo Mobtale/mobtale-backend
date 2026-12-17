@@ -55,6 +55,9 @@ func Load() (Config, error) {
 		SDK: SDK{
 			MinVersion: r.version("MOBTALE_SDK_MIN_VERSION", "1.0.0"),
 		},
+		Credits: Credits{
+			ValuePaise: int64(r.int("MOBTALE_CREDIT_VALUE_PAISE", 100)),
+		},
 		Worker: Worker{
 			LedgerIntegrityInterval: r.duration("MOBTALE_LEDGER_INTEGRITY_INTERVAL", time.Hour),
 			SessionCleanupInterval:  r.duration("MOBTALE_SDK_SESSION_CLEANUP_INTERVAL", time.Hour),

@@ -11,4 +11,5 @@ type Config struct {
 	Admin       Admin
 	Session     Session
 	SDK         SDK
+	Credits     Credits
 }

@@ -8,7 +8,7 @@ import (
 )
 
 func TestLoadReadsEnvFile(t *testing.T) {
-	unsetEnv(t, "MOBTALE_DATABASE_URL", "MOBTALE_HTTP_READ_TIMEOUT", "MOBTALE_ADMIN_TOKEN", "MOBTALE_SDK_SESSION_TTL", "MOBTALE_SDK_SESSION_PER_USER_LIMIT", "MOBTALE_SDK_MIN_VERSION")
+	unsetEnv(t, "MOBTALE_DATABASE_URL", "MOBTALE_HTTP_READ_TIMEOUT", "MOBTALE_ADMIN_TOKEN", "MOBTALE_SDK_SESSION_TTL", "MOBTALE_SDK_SESSION_PER_USER_LIMIT", "MOBTALE_SDK_MIN_VERSION", "MOBTALE_CREDIT_VALUE_PAISE")
 	t.Setenv("MOBTALE_ENV_FILE", writeEnvFile(t, "MOBTALE_DATABASE_URL=postgres://from-file\nMOBTALE_HTTP_READ_TIMEOUT=30s\nMOBTALE_ADMIN_TOKEN=file-token\n"))
 
 	cfg, err := Load()
@@ -23,6 +23,9 @@ func TestLoadReadsEnvFile(t *testing.T) {
 	}
 	if cfg.SDK.MinVersion.Major != 1 || cfg.SDK.MinVersion.Minor != 0 || cfg.SDK.MinVersion.Patch != 0 {
 		t.Fatalf("SDK.MinVersion = %+v, want 1.0.0", cfg.SDK.MinVersion)
+	}
+	if cfg.Credits.ValuePaise != 100 {
+		t.Fatalf("Credits.ValuePaise = %d, want 100 (1 credit = Rs 1)", cfg.Credits.ValuePaise)
 	}
 }
 

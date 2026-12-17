@@ -8,6 +8,9 @@ import (
 	"os/signal"
 	"syscall"
 
+	campaignmodels "github.com/Mobtale/mobtale-backend/internal/campaigns/models"
+	campaignservices "github.com/Mobtale/mobtale-backend/internal/campaigns/services"
+	ledgerservices "github.com/Mobtale/mobtale-backend/internal/ledger/services"
 	"github.com/Mobtale/mobtale-backend/internal/platform/config"
 	"github.com/Mobtale/mobtale-backend/internal/platform/db"
 	"github.com/Mobtale/mobtale-backend/internal/platform/logging"
@@ -53,6 +56,9 @@ func RunAPI() int {
 			RateWindow:   cfg.Session.RateWindow,
 			PerAppLimit:  cfg.Session.PerAppLimit,
 			PerUserLimit: cfg.Session.PerUserLimit,
+		}),
+		Campaigns: campaignservices.NewCampaigns(pool, ledgerservices.NewLedger(pool), campaignmodels.Settings{
+			CreditValuePaise: cfg.Credits.ValuePaise,
 		}),
 		MinSDKVersion: cfg.SDK.MinVersion,
 	})

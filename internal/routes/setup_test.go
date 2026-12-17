@@ -18,6 +18,9 @@ import (
 	"github.com/getkin/kin-openapi/routers/legacy"
 
 	"github.com/Mobtale/mobtale-backend/api"
+	campaignmodels "github.com/Mobtale/mobtale-backend/internal/campaigns/models"
+	campaignservices "github.com/Mobtale/mobtale-backend/internal/campaigns/services"
+	ledgerservices "github.com/Mobtale/mobtale-backend/internal/ledger/services"
 	"github.com/Mobtale/mobtale-backend/internal/platform/config"
 	"github.com/Mobtale/mobtale-backend/internal/platform/db"
 	"github.com/Mobtale/mobtale-backend/internal/routes"
@@ -27,10 +30,11 @@ import (
 )
 
 const (
-	testDatabaseURLEnv = "MOBTALE_TEST_DATABASE_URL"
-	testAdminToken     = "test-admin-token"
-	testMaxBodyBytes   = 1 << 16
-	testSessionTTL     = 15 * time.Minute
+	testDatabaseURLEnv   = "MOBTALE_TEST_DATABASE_URL"
+	testAdminToken       = "test-admin-token"
+	testMaxBodyBytes     = 1 << 16
+	testSessionTTL       = 15 * time.Minute
+	testCreditValuePaise = 100
 )
 
 type testServer struct {
@@ -77,6 +81,7 @@ func newTestServerWithSessions(t *testing.T, adminToken string, sessionSettings 
 		AdminToken:       adminToken,
 		Tenancy:          tenancyservices.NewTenancy(pool),
 		Sessions:         sessionservices.NewSessions(pool, sessionSettings),
+		Campaigns:        campaignservices.NewCampaigns(pool, ledgerservices.NewLedger(pool), campaignmodels.Settings{CreditValuePaise: testCreditValuePaise}),
 	})
 	return &testServer{t: t, handler: handler, router: contractRouter(t)}
 }

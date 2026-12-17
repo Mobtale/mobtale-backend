@@ -677,6 +677,214 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
 
+  /v1/admin/campaigns:
+    post:
+      tags: [admin]
+      operationId: createCampaign
+      summary: Create a draft campaign for a brand
+      description: |
+        A campaign starts as `draft` with no budget. Fund it, then approve it.
+        The user reward (`rewardCredits` times the value of one credit) must
+        be below `pricePaise`, so every engagement leaves something for the
+        publisher and Mobtale.
+      security:
+        - adminToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCampaignRequest"
+      responses:
+        "201":
+          description: Campaign created as a draft
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminCampaign"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/campaigns/{campaignId}:
+    get:
+      tags: [admin]
+      operationId: getCampaign
+      summary: Show a campaign with its status and remaining budget
+      security:
+        - adminToken: []
+      parameters:
+        - $ref: "#/components/parameters/CampaignId"
+      responses:
+        "200":
+          description: The campaign
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminCampaign"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/campaigns/{campaignId}/fund:
+    post:
+      tags: [admin]
+      operationId: fundCampaign
+      summary: Move money from the brand into the campaign budget
+      description: |
+        Posts one ledger transaction: brand cash down, campaign budget up.
+        Retrying with the same `idempotencyKey` and amount returns the
+        campaign without moving money again; the same key with another amount
+        is `IDEMPOTENCY_CONFLICT`. An ended campaign cannot be funded
+        (`CAMPAIGN_STATE_CONFLICT`).
+      security:
+        - adminToken: []
+      parameters:
+        - $ref: "#/components/parameters/CampaignId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FundCampaignRequest"
+      responses:
+        "200":
+          description: Funded; `budgetPaise` shows the new budget
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminCampaign"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/campaigns/{campaignId}/approve:
+    post:
+      tags: [admin]
+      operationId: approveCampaign
+      summary: Approve a draft campaign so it can serve
+      description: |
+        Moves `draft` to `active`. Needs a budget of at least one engagement price (`BUDGET_EXHAUSTED` otherwise).
+        Any other starting status is `CAMPAIGN_STATE_CONFLICT`.
+      security:
+        - adminToken: []
+      parameters:
+        - $ref: "#/components/parameters/CampaignId"
+      responses:
+        "200":
+          description: The campaign with its new status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminCampaign"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/campaigns/{campaignId}/pause:
+    post:
+      tags: [admin]
+      operationId: pauseCampaign
+      summary: Pause an active campaign
+      description: |
+        Moves `active` to `paused`.
+        Any other starting status is `CAMPAIGN_STATE_CONFLICT`.
+      security:
+        - adminToken: []
+      parameters:
+        - $ref: "#/components/parameters/CampaignId"
+      responses:
+        "200":
+          description: The campaign with its new status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminCampaign"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/campaigns/{campaignId}/resume:
+    post:
+      tags: [admin]
+      operationId: resumeCampaign
+      summary: Resume a paused campaign
+      description: |
+        Moves `paused` to `active`. Needs a budget of at least one engagement price (`BUDGET_EXHAUSTED` otherwise).
+        Any other starting status is `CAMPAIGN_STATE_CONFLICT`.
+      security:
+        - adminToken: []
+      parameters:
+        - $ref: "#/components/parameters/CampaignId"
+      responses:
+        "200":
+          description: The campaign with its new status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminCampaign"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/campaigns/{campaignId}/end:
+    post:
+      tags: [admin]
+      operationId: endCampaign
+      summary: End a campaign for good
+      description: |
+        Moves `draft`, `active` or `paused` to `ended`. Ending is final. Any budget left stays in the campaign until refunds exist.
+        Any other starting status is `CAMPAIGN_STATE_CONFLICT`.
+      security:
+        - adminToken: []
+      parameters:
+        - $ref: "#/components/parameters/CampaignId"
+      responses:
+        "200":
+          description: The campaign with its new status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminCampaign"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
 components:
   securitySchemes:
     adminToken:
@@ -701,6 +909,12 @@ components:
         type: string
     AppId:
       name: appId
+      in: path
+      required: true
+      schema:
+        type: string
+    CampaignId:
+      name: campaignId
       in: path
       required: true
       schema:
@@ -786,7 +1000,8 @@ components:
       description: |
         The request clashes with current state, for example
         `DAILY_CAP_REACHED`, `BUDGET_EXHAUSTED`, `INSUFFICIENT_CREDITS`,
-        `REDEMPTION_NOT_RESERVED` or `IDEMPOTENCY_CONFLICT`
+        `REDEMPTION_NOT_RESERVED`, `IDEMPOTENCY_CONFLICT` or
+        `CAMPAIGN_STATE_CONFLICT`
       content:
         application/json:
           schema:
@@ -859,6 +1074,7 @@ components:
         - INSUFFICIENT_CREDITS
         - REDEMPTION_NOT_RESERVED
         - IDEMPOTENCY_CONFLICT
+        - CAMPAIGN_STATE_CONFLICT
         - SDK_VERSION_UNSUPPORTED
         - RATE_LIMITED
         - INTERNAL
@@ -1054,6 +1270,128 @@ components:
             secret:
               type: string
               description: The full secret. Returned once and never again.
+
+    CampaignStatus:
+      type: string
+      enum: [draft, active, paused, ended]
+
+    CreateCampaignRequest:
+      type: object
+      required: [brandId, name, gigType, pricePaise, rewardCredits, startsAt, placementIds, creative, poll]
+      properties:
+        brandId:
+          type: string
+        name:
+          $ref: "#/components/schemas/TenantName"
+        gigType:
+          $ref: "#/components/schemas/GigType"
+        pricePaise:
+          type: integer
+          format: int64
+          minimum: 1
+          description: What the brand pays per verified engagement.
+        rewardCredits:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Credits the user earns per verified engagement.
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+          description: Optional. Must be after `startsAt` and in the future.
+        placementIds:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: string
+        creative:
+          $ref: "#/components/schemas/VideoCreative"
+        poll:
+          $ref: "#/components/schemas/CreatePollRequest"
+
+    CreatePollRequest:
+      type: object
+      required: [question, options]
+      properties:
+        question:
+          type: string
+          minLength: 1
+          maxLength: 200
+        options:
+          type: array
+          minItems: 2
+          maxItems: 6
+          description: Option labels, unique. The server assigns `optionId`s in this order.
+          items:
+            type: string
+            minLength: 1
+            maxLength: 80
+        timeLimitSeconds:
+          type: integer
+          minimum: 1
+          maximum: 300
+
+    FundCampaignRequest:
+      type: object
+      required: [amountPaise, idempotencyKey]
+      properties:
+        amountPaise:
+          type: integer
+          format: int64
+          minimum: 1
+        idempotencyKey:
+          type: string
+          minLength: 1
+          maxLength: 128
+
+    AdminCampaign:
+      type: object
+      required: [campaignId, brandId, name, gigType, status, pricePaise, rewardCredits, budgetPaise, startsAt, placementIds, creative, poll, createdAt, updatedAt]
+      properties:
+        campaignId:
+          type: string
+        brandId:
+          type: string
+        name:
+          type: string
+        gigType:
+          $ref: "#/components/schemas/GigType"
+        status:
+          $ref: "#/components/schemas/CampaignStatus"
+        pricePaise:
+          type: integer
+          format: int64
+        rewardCredits:
+          type: integer
+          format: int64
+        budgetPaise:
+          type: integer
+          format: int64
+          description: Budget left, from the ledger.
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        placementIds:
+          type: array
+          items:
+            type: string
+        creative:
+          $ref: "#/components/schemas/VideoCreative"
+        poll:
+          $ref: "#/components/schemas/Poll"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
 
     PartnerConfig:
       type: object
