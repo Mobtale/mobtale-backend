@@ -9,6 +9,7 @@ import (
 	creditservices "github.com/Mobtale/mobtale-backend/internal/credits/services"
 	decisioningservices "github.com/Mobtale/mobtale-backend/internal/decisioning/services"
 	eventservices "github.com/Mobtale/mobtale-backend/internal/events/services"
+	partnerconfigservices "github.com/Mobtale/mobtale-backend/internal/partnerconfig/services"
 	"github.com/Mobtale/mobtale-backend/internal/platform/sdkclient"
 	redemptionservices "github.com/Mobtale/mobtale-backend/internal/redemption/services"
 	sessionservices "github.com/Mobtale/mobtale-backend/internal/session/services"
@@ -27,9 +28,10 @@ type Dependencies struct {
 	// Decisioning is nil when no delivery signing key is set; ad requests are then off.
 	Decisioning *decisioningservices.Decisioning
 	// Verification is nil with decisioning; engagements are then off too.
-	Verification  *verificationservices.Verification
-	Credits       *creditservices.Credits
-	Redemptions   *redemptionservices.Redemptions
-	Events        *eventservices.Events
-	MinSDKVersion sdkclient.Version
+	Verification   *verificationservices.Verification
+	Credits        *creditservices.Credits
+	Redemptions    *redemptionservices.Redemptions
+	Events         *eventservices.Events
+	PartnerConfigs *partnerconfigservices.PartnerConfigs
+	MinSDKVersion  sdkclient.Version
 }

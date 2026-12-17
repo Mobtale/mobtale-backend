@@ -13,7 +13,9 @@ func TestLoadReadsEnvFile(t *testing.T) {
 		"MOBTALE_DECISION_MAX_GIGS", "MOBTALE_DELIVERY_TTL", "MOBTALE_DECISION_EMPTY_RETRY_AFTER", "MOBTALE_PACING_SLACK_BASIS_POINTS", "MOBTALE_DELIVERY_SIGNING_KEY",
 		"MOBTALE_EVENT_BATCH_MAX", "MOBTALE_EVENTS_PER_SESSION_LIMIT",
 		"MOBTALE_CREDIT_NAME", "MOBTALE_CREDIT_ICON_URL", "MOBTALE_PUBLISHER_SHARE_BASIS_POINTS", "MOBTALE_CREDIT_HISTORY_PAGE_SIZE_DEFAULT",
-		"MOBTALE_CREDIT_HISTORY_PAGE_SIZE_MAX", "MOBTALE_START_TOKEN_TTL", "MOBTALE_MIN_WATCH_BASIS_POINTS")
+		"MOBTALE_CREDIT_HISTORY_PAGE_SIZE_MAX", "MOBTALE_START_TOKEN_TTL", "MOBTALE_MIN_WATCH_BASIS_POINTS",
+		"MOBTALE_PARTNER_CONFIG_CACHE_TTL", "MOBTALE_THEME_MODE", "MOBTALE_THEME_PRIMARY_COLOR", "MOBTALE_THEME_BACKGROUND_COLOR",
+		"MOBTALE_THEME_TEXT_COLOR", "MOBTALE_THEME_FONT_FAMILY", "MOBTALE_THEME_CORNER_RADIUS_PX")
 	t.Setenv("MOBTALE_ENV_FILE", writeEnvFile(t, "MOBTALE_DATABASE_URL=postgres://from-file\nMOBTALE_HTTP_READ_TIMEOUT=30s\nMOBTALE_ADMIN_TOKEN=file-token\n"))
 
 	cfg, err := Load()
@@ -60,6 +62,9 @@ func TestLoadReadsEnvFile(t *testing.T) {
 	}
 	if cfg.Redemption.TTL != 15*time.Minute || w.RedemptionExpiryInterval != time.Minute || w.RedemptionExpiryBatch != 500 {
 		t.Fatalf("redemption = %v, expiry every %v in batches of %d", cfg.Redemption.TTL, w.RedemptionExpiryInterval, w.RedemptionExpiryBatch)
+	}
+	if p := cfg.PartnerConfig; p.CacheTTL != 5*time.Minute || p.Theme.Mode != "system" || p.Theme.PrimaryColor != "" || p.Theme.FontFamily != "" || p.Theme.CornerRadiusPx != nil {
+		t.Fatalf("PartnerConfig = %+v, want a 5m cache and the SDK's own theme in system mode", p)
 	}
 	if w.EventCleanupInterval != time.Hour || w.EventRetention != 90*24*time.Hour || w.EventCleanupBatch != 5000 {
 		t.Fatalf("Worker = %+v, want event cleanup hourly, 90 days kept, batches of 5000", w)
@@ -161,5 +166,35 @@ func TestLoadFailsWhenNamedEnvFileIsMissing(t *testing.T) {
 	t.Setenv("MOBTALE_DATABASE_URL", "postgres://x")
 	if _, err := Load(); err == nil {
 		t.Fatal("want an error when MOBTALE_ENV_FILE points at a missing file")
+	}
+}
+
+func TestLoadReadsTheme(t *testing.T) {
+	t.Setenv("MOBTALE_ENV_FILE", writeEnvFile(t, ""))
+	t.Setenv("MOBTALE_DATABASE_URL", "postgres://x")
+	t.Setenv("MOBTALE_THEME_MODE", "dark")
+	t.Setenv("MOBTALE_THEME_PRIMARY_COLOR", "#1a2B3c")
+	t.Setenv("MOBTALE_THEME_CORNER_RADIUS_PX", "0")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	theme := cfg.PartnerConfig.Theme
+	if theme.Mode != "dark" || theme.PrimaryColor != "#1a2B3c" || theme.CornerRadiusPx == nil || *theme.CornerRadiusPx != 0 {
+		t.Fatalf("Theme = %+v, want dark, #1a2B3c and square corners", theme)
+	}
+}
+
+func TestLoadRejectsBadTheme(t *testing.T) {
+	t.Setenv("MOBTALE_ENV_FILE", writeEnvFile(t, ""))
+	t.Setenv("MOBTALE_DATABASE_URL", "postgres://x")
+	t.Setenv("MOBTALE_THEME_MODE", "sepia")
+	t.Setenv("MOBTALE_THEME_TEXT_COLOR", "red")
+	t.Setenv("MOBTALE_THEME_CORNER_RADIUS_PX", "-4")
+
+	_, err := Load()
+	if !errors.Is(err, ErrThemeMode) || !errors.Is(err, ErrThemeColor) || err == nil || !strings.Contains(err.Error(), "MOBTALE_THEME_CORNER_RADIUS_PX") {
+		t.Fatalf("got %v, want the mode, color and corner radius rejected", err)
 	}
 }
