@@ -66,6 +66,7 @@ internal/ledger/
 | `redemption` | Reserve credits against a partner order (orderRef is the idempotency key), confirm through the ledger or cancel; reservations expire on their own and the worker marks them | Done |
 | `partnerconfig` | `GET /v1/partner/config` for the SDK: the session's app placements and the publisher's blocked brands from tenancy; credit, caps, SDK floor, theme and cache time from config (one theme for all partners in the pilot) | Done |
 | `webhooks` | Signed outbox to partner backends: admin sets an endpoint per publisher and environment; the worker signs and sends with retries | Done |
+| `reconciliation` | Worker check, read-only, that every verified engagement and confirmed redemption has exactly the ledger posting it should, and every posting has its record; issues are logged by record id | Done |
 | `reporting` | Dashboard numbers from rollups (event summaries already exist in `events`) | Planned |
 | `admin` | Approvals, emergency stop, audit | Planned |
 

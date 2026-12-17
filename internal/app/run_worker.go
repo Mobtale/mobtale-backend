@@ -60,7 +60,7 @@ func RunWorker() int {
 	} else {
 		log.Info("MOBTALE_CREDIT_EXPIRE_AFTER_DAYS is not set, so credits never expire")
 	}
-	wg.Add(7)
+	wg.Add(8)
 	if webhooks != nil {
 		wg.Add(1)
 		go func() {
@@ -73,6 +73,10 @@ func RunWorker() int {
 	go func() {
 		defer wg.Done()
 		jobs.RunLedgerIntegrityCheck(ctx, log, ledgerservices.NewLedger(pool), cfg.Worker.LedgerIntegrityInterval)
+	}()
+	go func() {
+		defer wg.Done()
+		jobs.RunReconciliation(ctx, log, NewReconciliation(pool, cfg), cfg.Worker.ReconciliationInterval)
 	}()
 	go func() {
 		defer wg.Done()
