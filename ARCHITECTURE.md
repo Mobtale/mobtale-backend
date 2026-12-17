@@ -61,9 +61,9 @@ internal/ledger/
 | `campaigns` | Lifecycle, budgets (funded and refunded via ledger), daily budgets, schedules, creatives, admin list | Done |
 | `decisioning` | Eligibility filters (schedule, budgets, placement, daily pacing, blocked brands, user caps) + ranking, budget held by open deliveries, signed `delivery_id`, decision and delivery log, rate limit | Done (V0) |
 | `events` | Batched SDK analytics events, dedupe by session + sequence, linked to signed deliveries, per-session rate limit, retention cleanup, daily summaries rolled up by the worker and served to admins | Done |
-| `verification` | Start token, completion checks, fraud flags | Next |
-| `credits` | Partner-scoped balances, history, expiry, reversals | Planned |
-| `redemption` | Reserve → confirm / cancel | Planned |
+| `verification` | Engagement start with a signed start token, completion checks (token, poll answer, minimum watch time, same device, daily caps), one payout per engagement, rejection reasons kept server-side | Done |
+| `credits` | Partner-scoped balances and history (session or partner secret), pays verified engagements through the ledger; sandbox paid from a sandbox account; expiry and reversals next | Done (balances, history) |
+| `redemption` | Reserve → confirm / cancel | Next |
 | `webhooks` | Signed outbox to partner backends | Planned |
 | `reporting` | Dashboard numbers from rollups (event summaries already exist in `events`) | Planned |
 | `admin` | Approvals, emergency stop, audit | Planned |

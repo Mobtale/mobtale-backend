@@ -7,11 +7,17 @@ import (
 	eventmodels "github.com/Mobtale/mobtale-backend/internal/events/models"
 	eventservices "github.com/Mobtale/mobtale-backend/internal/events/services"
 	"github.com/Mobtale/mobtale-backend/internal/platform/config"
+	verificationservices "github.com/Mobtale/mobtale-backend/internal/verification/services"
 )
 
-// NewEvents takes decisioning to check deliveryIds; it may be nil.
-func NewEvents(pool *pgxpool.Pool, decisioning *decisioningservices.Decisioning, cfg config.Config) *eventservices.Events {
-	return eventservices.NewEvents(pool, EventsDeliveries{Decisioning: decisioning}, eventmodels.Settings{
+// NewEvents takes decisioning to check deliveryIds and verification to check
+// engagementIds; either may be nil, and then no event links to one.
+func NewEvents(pool *pgxpool.Pool, decisioning *decisioningservices.Decisioning, verification *verificationservices.Verification, cfg config.Config) *eventservices.Events {
+	var engagements eventmodels.EngagementChecker
+	if verification != nil {
+		engagements = EventsEngagements{Verification: verification}
+	}
+	return eventservices.NewEvents(pool, EventsDeliveries{Decisioning: decisioning}, engagements, eventmodels.Settings{
 		MaxBatchEvents:          cfg.Events.MaxBatchEvents,
 		MaxPropertiesBytes:      cfg.Events.MaxPropertiesBytes,
 		MaxPropertyKeys:         cfg.Events.MaxPropertyKeys,

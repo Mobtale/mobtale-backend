@@ -6,11 +6,13 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	campaignservices "github.com/Mobtale/mobtale-backend/internal/campaigns/services"
+	creditservices "github.com/Mobtale/mobtale-backend/internal/credits/services"
 	decisioningservices "github.com/Mobtale/mobtale-backend/internal/decisioning/services"
 	eventservices "github.com/Mobtale/mobtale-backend/internal/events/services"
 	"github.com/Mobtale/mobtale-backend/internal/platform/sdkclient"
 	sessionservices "github.com/Mobtale/mobtale-backend/internal/session/services"
 	tenancyservices "github.com/Mobtale/mobtale-backend/internal/tenancy/services"
+	verificationservices "github.com/Mobtale/mobtale-backend/internal/verification/services"
 )
 
 type Dependencies struct {
@@ -22,7 +24,10 @@ type Dependencies struct {
 	Sessions         *sessionservices.Sessions
 	Campaigns        *campaignservices.Campaigns
 	// Decisioning is nil when no delivery signing key is set; ad requests are then off.
-	Decisioning   *decisioningservices.Decisioning
+	Decisioning *decisioningservices.Decisioning
+	// Verification is nil with decisioning; engagements are then off too.
+	Verification  *verificationservices.Verification
+	Credits       *creditservices.Credits
 	Events        *eventservices.Events
 	MinSDKVersion sdkclient.Version
 }

@@ -1,18 +1,19 @@
 package config
 
 type Config struct {
-	Env         string
-	LogLevel    string
-	AutoMigrate bool
-	RedisURL    string
-	HTTP        HTTP
-	Database    Database
-	Worker      Worker
-	Admin       Admin
-	Session     Session
-	SDK         SDK
-	Credits     Credits
-	Campaigns   Campaigns
-	Decisioning Decisioning
-	Events      Events
+	Env          string
+	LogLevel     string
+	AutoMigrate  bool
+	RedisURL     string
+	HTTP         HTTP
+	Database     Database
+	Worker       Worker
+	Admin        Admin
+	Session      Session
+	SDK          SDK
+	Credits      Credits
+	Verification Verification
+	Campaigns    Campaigns
+	Decisioning  Decisioning
+	Events       Events
 }

@@ -46,8 +46,10 @@ func RunAPI() int {
 	campaigns := newCampaigns(pool, tenancy, cfg)
 	decisioning := NewDecisioning(pool, tenancy, campaigns, cfg)
 	if decisioning == nil {
-		log.Warn("MOBTALE_DELIVERY_SIGNING_KEY is not set, so POST /v1/ad-requests is off")
+		log.Warn("MOBTALE_DELIVERY_SIGNING_KEY is not set, so ad requests and engagements are off")
 	}
+	credits := NewCredits(pool, cfg)
+	verification := NewVerification(pool, decisioning, campaigns, tenancy, credits, cfg)
 	handler := routes.Build(log, routes.Dependencies{
 		Pool:             pool,
 		ReadinessTimeout: cfg.HTTP.ReadinessTimeout,
@@ -62,7 +64,9 @@ func RunAPI() int {
 		}),
 		Campaigns:     campaigns,
 		Decisioning:   decisioning,
-		Events:        NewEvents(pool, decisioning, cfg),
+		Verification:  verification,
+		Credits:       credits,
+		Events:        NewEvents(pool, decisioning, verification, cfg),
 		MinSDKVersion: cfg.SDK.MinVersion,
 	})
 	server := newHTTPServer(cfg.HTTP, handler)

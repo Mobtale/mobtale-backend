@@ -48,7 +48,7 @@ func RunWorker() int {
 	tenancy := tenancyservices.NewTenancy(pool)
 	campaigns := newCampaigns(pool, tenancy, cfg)
 	decisioning := newDecisioningService(pool, tenancy, campaigns, cfg)
-	events := NewEvents(pool, nil, cfg)
+	events := NewEvents(pool, nil, nil, cfg)
 	wg.Add(6)
 	go func() {
 		defer wg.Done()

@@ -3,15 +3,16 @@ package rules
 import (
 	"crypto/rand"
 	"encoding/hex"
+
+	"github.com/Mobtale/mobtale-backend/internal/session/models"
 )
 
 const (
-	tokenPrefix      = "mtk_"
 	tokenRandomBytes = 32
 )
 
 func NewToken() string {
 	b := make([]byte, tokenRandomBytes)
 	_, _ = rand.Read(b)
-	return tokenPrefix + hex.EncodeToString(b)
+	return models.TokenPrefix + hex.EncodeToString(b)
 }
