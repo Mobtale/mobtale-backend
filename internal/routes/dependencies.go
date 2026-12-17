@@ -5,6 +5,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	sessionservices "github.com/Mobtale/mobtale-backend/internal/session/services"
 	tenancyservices "github.com/Mobtale/mobtale-backend/internal/tenancy/services"
 )
 
@@ -14,4 +15,5 @@ type Dependencies struct {
 	MaxBodyBytes     int64
 	AdminToken       string
 	Tenancy          *tenancyservices.Tenancy
+	Sessions         *sessionservices.Sessions
 }

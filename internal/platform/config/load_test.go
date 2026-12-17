@@ -8,7 +8,7 @@ import (
 )
 
 func TestLoadReadsEnvFile(t *testing.T) {
-	unsetEnv(t, "MOBTALE_DATABASE_URL", "MOBTALE_HTTP_READ_TIMEOUT", "MOBTALE_ADMIN_TOKEN")
+	unsetEnv(t, "MOBTALE_DATABASE_URL", "MOBTALE_HTTP_READ_TIMEOUT", "MOBTALE_ADMIN_TOKEN", "MOBTALE_SDK_SESSION_TTL")
 	t.Setenv("MOBTALE_ENV_FILE", writeEnvFile(t, "MOBTALE_DATABASE_URL=postgres://from-file\nMOBTALE_HTTP_READ_TIMEOUT=30s\nMOBTALE_ADMIN_TOKEN=file-token\n"))
 
 	cfg, err := Load()
@@ -18,8 +18,8 @@ func TestLoadReadsEnvFile(t *testing.T) {
 	if cfg.Database.URL != "postgres://from-file" || cfg.HTTP.ReadTimeout != 30*time.Second || cfg.Admin.Token != "file-token" {
 		t.Fatalf("values from the env file were not used: %+v", cfg)
 	}
-	if cfg.HTTP.WriteTimeout != 15*time.Second {
-		t.Fatalf("WriteTimeout = %v, want the default", cfg.HTTP.WriteTimeout)
+	if cfg.HTTP.WriteTimeout != 15*time.Second || cfg.Session.TTL != 15*time.Minute {
+		t.Fatalf("WriteTimeout = %v, Session.TTL = %v, want the defaults", cfg.HTTP.WriteTimeout, cfg.Session.TTL)
 	}
 }
 

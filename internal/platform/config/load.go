@@ -46,6 +46,9 @@ func Load() (Config, error) {
 		Admin: Admin{
 			Token: r.string("MOBTALE_ADMIN_TOKEN", ""),
 		},
+		Session: Session{
+			TTL: r.duration("MOBTALE_SDK_SESSION_TTL", 15*time.Minute),
+		},
 		Worker: Worker{
 			LedgerIntegrityInterval: r.duration("MOBTALE_LEDGER_INTEGRITY_INTERVAL", time.Hour),
 		},

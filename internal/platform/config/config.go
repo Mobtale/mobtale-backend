@@ -9,4 +9,5 @@ type Config struct {
 	Database    Database
 	Worker      Worker
 	Admin       Admin
+	Session     Session
 }

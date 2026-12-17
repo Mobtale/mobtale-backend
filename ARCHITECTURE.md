@@ -57,8 +57,8 @@ internal/ledger/
 | --- | --- | --- |
 | `ledger` | Double-entry money: accounts, balanced idempotent transactions, integrity | Done |
 | `tenancy` | Brands, publishers, apps, placements, roles, API credentials | Done (roles with `admin`) |
-| `session` | Partner secret → short-lived user session token | Next |
-| `campaigns` | Lifecycle, budgets (funded via ledger), schedules, creatives | Planned |
+| `session` | Partner secret → short-lived user session token | Done |
+| `campaigns` | Lifecycle, budgets (funded via ledger), schedules, creatives | Next |
 | `decisioning` | Eligibility filters + scoring, signed `delivery_id`, decision log | Planned |
 | `events` | Batched SDK events, dedupe by session + sequence | Planned |
 | `verification` | Start token, completion checks, fraud flags | Planned |
