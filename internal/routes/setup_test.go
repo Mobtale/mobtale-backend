@@ -35,6 +35,8 @@ const (
 	testMaxBodyBytes     = 1 << 16
 	testSessionTTL       = 15 * time.Minute
 	testCreditValuePaise = 100
+	testPageSizeDefault  = 20
+	testPageSizeMax      = 100
 )
 
 type testServer struct {
@@ -74,14 +76,20 @@ func newTestServerWithSessions(t *testing.T, adminToken string, sessionSettings 
 	if err := db.Migrate(ctx, pool); err != nil {
 		t.Fatal(err)
 	}
+	tenancy := tenancyservices.NewTenancy(pool)
 	handler := routes.Build(slog.New(slog.NewTextHandler(io.Discard, nil)), routes.Dependencies{
 		Pool:             pool,
 		ReadinessTimeout: time.Second,
 		MaxBodyBytes:     testMaxBodyBytes,
 		AdminToken:       adminToken,
-		Tenancy:          tenancyservices.NewTenancy(pool),
+		Tenancy:          tenancy,
 		Sessions:         sessionservices.NewSessions(pool, sessionSettings),
-		Campaigns:        campaignservices.NewCampaigns(pool, ledgerservices.NewLedger(pool), campaignmodels.Settings{CreditValuePaise: testCreditValuePaise}),
+		Campaigns: campaignservices.NewCampaigns(pool, ledgerservices.NewLedger(pool), tenancy, campaignmodels.Settings{
+			CreditValuePaise: testCreditValuePaise,
+			DayLocation:      time.UTC,
+			PageSizeDefault:  testPageSizeDefault,
+			PageSizeMax:      testPageSizeMax,
+		}),
 	})
 	return &testServer{t: t, handler: handler, router: contractRouter(t)}
 }

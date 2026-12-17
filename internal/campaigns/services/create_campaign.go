@@ -18,6 +18,13 @@ func (s *Campaigns) CreateCampaign(ctx context.Context, input models.NewCampaign
 	if err != nil {
 		return models.Campaign{}, err
 	}
+	gigTypes, err := s.placements.PlacementGigTypes(ctx, campaign.PlacementIDs)
+	if err != nil {
+		return models.Campaign{}, fmt.Errorf("look up placements: %w", err)
+	}
+	if err := rules.CheckPlacementsAcceptGigType(campaign.PlacementIDs, gigTypes, campaign.GigType); err != nil {
+		return models.Campaign{}, err
+	}
 	// The budget account is made first so the campaign row can point at it.
 	// If the insert then fails, an empty ledger account is left behind, which
 	// holds no money and is harmless.
@@ -50,6 +57,9 @@ func (s *Campaigns) validNewCampaign(input models.NewCampaign) (models.Campaign,
 	if err := rules.ValidatePricing(input.PricePaise, input.RewardCredits, s.settings.CreditValuePaise); err != nil {
 		return models.Campaign{}, err
 	}
+	if err := rules.ValidateDailyBudget(input.DailyBudgetPaise, input.PricePaise); err != nil {
+		return models.Campaign{}, err
+	}
 	if err := rules.ValidateSchedule(input.StartsAt, input.EndsAt, time.Now()); err != nil {
 		return models.Campaign{}, err
 	}
@@ -65,17 +75,18 @@ func (s *Campaigns) validNewCampaign(input models.NewCampaign) (models.Campaign,
 		return models.Campaign{}, err
 	}
 	return models.Campaign{
-		ID:            rules.NewID(models.IDPrefixCampaign),
-		BrandID:       input.BrandID,
-		Name:          name,
-		GigType:       input.GigType,
-		Status:        models.StatusDraft,
-		PricePaise:    input.PricePaise,
-		RewardCredits: input.RewardCredits,
-		StartsAt:      input.StartsAt,
-		EndsAt:        input.EndsAt,
-		PlacementIDs:  placementIDs,
-		Creative:      input.Creative,
-		Poll:          poll,
+		ID:               rules.NewID(models.IDPrefixCampaign),
+		BrandID:          input.BrandID,
+		Name:             name,
+		GigType:          input.GigType,
+		Status:           models.StatusDraft,
+		PricePaise:       input.PricePaise,
+		RewardCredits:    input.RewardCredits,
+		DailyBudgetPaise: input.DailyBudgetPaise,
+		StartsAt:         input.StartsAt,
+		EndsAt:           input.EndsAt,
+		PlacementIDs:     placementIDs,
+		Creative:         input.Creative,
+		Poll:             poll,
 	}, nil
 }

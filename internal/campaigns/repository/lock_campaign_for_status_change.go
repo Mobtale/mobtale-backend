@@ -10,16 +10,19 @@ import (
 )
 
 const lockCampaignForStatusChangeSQL = `
-	SELECT status, price_paise, budget_account_id
+	SELECT id, brand_id, status, price_paise, budget_account_id
 	FROM campaigns
 	WHERE id = $1
 	FOR UPDATE`
 
-// Locks the row so two status changes on one campaign run one after the other.
-func LockCampaignForStatusChange(ctx context.Context, tx pgx.Tx, id string) (status string, pricePaise, budgetAccountID int64, err error) {
-	err = tx.QueryRow(ctx, lockCampaignForStatusChangeSQL, id).Scan(&status, &pricePaise, &budgetAccountID)
+// Locks the row so two status changes on one campaign run one after the
+// other, and so an end waits for funds already under way. Only the fields a
+// status change needs are filled in.
+func LockCampaignForStatusChange(ctx context.Context, tx pgx.Tx, id string) (models.Campaign, error) {
+	var c models.Campaign
+	err := tx.QueryRow(ctx, lockCampaignForStatusChangeSQL, id).Scan(&c.ID, &c.BrandID, &c.Status, &c.PricePaise, &c.BudgetAccountID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return "", 0, 0, models.ErrCampaignNotFound
+		return models.Campaign{}, models.ErrCampaignNotFound
 	}
-	return status, pricePaise, budgetAccountID, err
+	return c, err
 }

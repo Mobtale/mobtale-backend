@@ -686,7 +686,8 @@ paths:
         A campaign starts as `draft` with no budget. Fund it, then approve it.
         The user reward (`rewardCredits` times the value of one credit) must
         be below `pricePaise`, so every engagement leaves something for the
-        publisher and Mobtale.
+        publisher and Mobtale. Every placement must accept the campaign's
+        `gigType`; an unknown placement is `NOT_FOUND`.
       security:
         - adminToken: []
       requestBody:
@@ -708,6 +709,50 @@ paths:
           $ref: "#/components/responses/AdminUnauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+    get:
+      tags: [admin]
+      operationId: listCampaigns
+      summary: List campaigns, newest first
+      description: |
+        Each item carries its remaining budget and today's spend, like
+        `getCampaign`. Without `limit` a page holds the server's default
+        (20 unless configured); a larger `limit` is cut to the server's
+        maximum (100 unless configured).
+      security:
+        - adminToken: []
+      parameters:
+        - name: brandId
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/CampaignStatus"
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: cursor
+          in: query
+          description: "`nextCursor` from the previous page."
+          schema:
+            type: string
+      responses:
+        "200":
+          description: One page of campaigns
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminCampaignPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
         "500":
           $ref: "#/components/responses/InternalError"
 
@@ -863,7 +908,11 @@ paths:
       operationId: endCampaign
       summary: End a campaign for good
       description: |
-        Moves `draft`, `active` or `paused` to `ended`. Ending is final. Any budget left stays in the campaign until refunds exist.
+        Moves `draft`, `active` or `paused` to `ended`. Ending is final.
+        Whatever is left of the budget goes back to the brand in the same
+        database transaction, and `refundedAt` is set: the campaign is ended
+        and refunded, or neither. The worker also ends campaigns whose
+        `endsAt` has passed, the same way.
         Any other starting status is `CAMPAIGN_STATE_CONFLICT`.
       security:
         - adminToken: []
@@ -1295,6 +1344,14 @@ components:
           format: int64
           minimum: 1
           description: Credits the user earns per verified engagement.
+        dailyBudgetPaise:
+          type: integer
+          format: int64
+          minimum: 1
+          description: |
+            Optional cap on spend per day, at least `pricePaise`. The day runs
+            midnight to midnight in the server's configured time zone
+            (Asia/Kolkata unless configured).
         startsAt:
           type: string
           format: date-time
@@ -1350,7 +1407,7 @@ components:
 
     AdminCampaign:
       type: object
-      required: [campaignId, brandId, name, gigType, status, pricePaise, rewardCredits, budgetPaise, startsAt, placementIds, creative, poll, createdAt, updatedAt]
+      required: [campaignId, brandId, name, gigType, status, pricePaise, rewardCredits, budgetPaise, spentTodayPaise, servingNow, startsAt, placementIds, creative, poll, createdAt, updatedAt]
       properties:
         campaignId:
           type: string
@@ -1372,6 +1429,19 @@ components:
           type: integer
           format: int64
           description: Budget left, from the ledger.
+        dailyBudgetPaise:
+          type: integer
+          format: int64
+          description: Absent when the campaign has no daily cap.
+        spentTodayPaise:
+          type: integer
+          format: int64
+          description: Spent on engagements since midnight; refunds are not counted.
+        servingNow:
+          type: boolean
+          description: |
+            True when the campaign is active, inside its schedule, and both
+            its budget and what is left of today's budget cover one engagement.
         startsAt:
           type: string
           format: date-time
@@ -1392,6 +1462,25 @@ components:
         updatedAt:
           type: string
           format: date-time
+        endedAt:
+          type: string
+          format: date-time
+        refundedAt:
+          type: string
+          format: date-time
+          description: When the budget left at the end went back to the brand.
+
+    AdminCampaignPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminCampaign"
+        nextCursor:
+          type: string
+          description: Absent on the last page.
 
     PartnerConfig:
       type: object

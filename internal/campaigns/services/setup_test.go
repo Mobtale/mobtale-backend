@@ -23,14 +23,18 @@ const (
 	testDatabaseURLEnv   = "MOBTALE_TEST_DATABASE_URL"
 	testCreditValuePaise = 100
 	testPricePaise       = 1000
+	testPageSizeDefault  = 2
+	testPageSizeMax      = 3
 )
 
 type fixture struct {
 	pool        *pgxpool.Pool
 	ledger      *ledgerservices.Ledger
+	tenancy     *tenancyservices.Tenancy
 	campaigns   *services.Campaigns
 	brandID     string
 	placementID string
+	appID       string
 }
 
 func newFixture(t *testing.T) fixture {
@@ -67,8 +71,13 @@ func newFixture(t *testing.T) fixture {
 		t.Fatal(err)
 	}
 	ledger := ledgerservices.NewLedger(pool)
-	campaigns := services.NewCampaigns(pool, ledger, models.Settings{CreditValuePaise: testCreditValuePaise})
-	return fixture{pool: pool, ledger: ledger, campaigns: campaigns, brandID: brand.ID, placementID: placement.ID}
+	campaigns := services.NewCampaigns(pool, ledger, tenancy, models.Settings{
+		CreditValuePaise: testCreditValuePaise,
+		DayLocation:      time.UTC,
+		PageSizeDefault:  testPageSizeDefault,
+		PageSizeMax:      testPageSizeMax,
+	})
+	return fixture{pool: pool, ledger: ledger, tenancy: tenancy, campaigns: campaigns, brandID: brand.ID, placementID: placement.ID, appID: app.ID}
 }
 
 func (f fixture) validInput() models.NewCampaign {
@@ -122,6 +131,11 @@ func (f fixture) brandCashBalance(t *testing.T) int64 {
 // verified engagement will once that exists.
 func (f fixture) spendBudget(t *testing.T, budgetAccountID, amountPaise int64) {
 	t.Helper()
+	f.spendBudgetWithKey(t, budgetAccountID, amountPaise, rules.NewID("test_spend_"))
+}
+
+func (f fixture) spendBudgetWithKey(t *testing.T, budgetAccountID, amountPaise int64, key string) {
+	t.Helper()
 	ctx := context.Background()
 	revenue, err := f.ledger.EnsureAccount(ctx, ledgermodels.AccountMobtaleRevenue, "campaigns-test", "", false)
 	if err != nil {
@@ -129,10 +143,21 @@ func (f fixture) spendBudget(t *testing.T, budgetAccountID, amountPaise int64) {
 	}
 	_, err = f.ledger.Post(ctx, ledgermodels.PostRequest{
 		Kind:           "test_spend",
-		IdempotencyKey: rules.NewID("test_spend_"),
+		IdempotencyKey: key,
 		Entries:        []ledgermodels.Entry{{AccountID: budgetAccountID, Amount: -amountPaise}, {AccountID: revenue.ID, Amount: amountPaise}},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
+}
+
+func (f fixture) ledgerTransactions(t *testing.T, campaignID, kind string) int {
+	t.Helper()
+	var n int
+	err := f.pool.QueryRow(context.Background(),
+		`SELECT count(*) FROM ledger_transactions WHERE kind = $1 AND metadata->>'campaign_id' = $2`, kind, campaignID).Scan(&n)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return n
 }

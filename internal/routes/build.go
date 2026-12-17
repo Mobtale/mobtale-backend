@@ -37,6 +37,7 @@ func Build(log *slog.Logger, deps Dependencies) http.Handler {
 
 		campaigns := campaignhandlers.NewAdmin(deps.Campaigns, log, deps.MaxBodyBytes)
 		mux.Handle("POST /v1/admin/campaigns", adminOnly(campaigns.Create))
+		mux.Handle("GET /v1/admin/campaigns", adminOnly(campaigns.List))
 		mux.Handle("GET /v1/admin/campaigns/{campaignId}", adminOnly(campaigns.Get))
 		mux.Handle("POST /v1/admin/campaigns/{campaignId}/fund", adminOnly(campaigns.Fund))
 		for _, action := range []string{campaignmodels.ActionApprove, campaignmodels.ActionPause, campaignmodels.ActionResume, campaignmodels.ActionEnd} {

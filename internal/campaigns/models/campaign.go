@@ -12,11 +12,17 @@ type Campaign struct {
 	RewardCredits   int64
 	BudgetAccountID int64
 	BudgetPaise     int64
-	StartsAt        time.Time
-	EndsAt          *time.Time
-	PlacementIDs    []string
-	Creative        VideoCreative
-	Poll            Poll
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
+	// DailyBudgetPaise is nil when the campaign has no daily cap.
+	DailyBudgetPaise *int64
+	SpentTodayPaise  int64
+	ServingNow       bool
+	StartsAt         time.Time
+	EndsAt           *time.Time
+	PlacementIDs     []string
+	Creative         VideoCreative
+	Poll             Poll
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+	EndedAt          *time.Time
+	RefundedAt       *time.Time
 }

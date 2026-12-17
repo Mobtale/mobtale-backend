@@ -8,9 +8,11 @@ type NewCampaign struct {
 	GigType       string
 	PricePaise    int64
 	RewardCredits int64
-	StartsAt      time.Time
-	EndsAt        *time.Time
-	PlacementIDs  []string
-	Creative      VideoCreative
-	Poll          PollInput
+	// DailyBudgetPaise is optional.
+	DailyBudgetPaise *int64
+	StartsAt         time.Time
+	EndsAt           *time.Time
+	PlacementIDs     []string
+	Creative         VideoCreative
+	Poll             PollInput
 }

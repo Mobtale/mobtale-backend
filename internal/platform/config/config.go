@@ -12,4 +12,5 @@ type Config struct {
 	Session     Session
 	SDK         SDK
 	Credits     Credits
+	Campaigns   Campaigns
 }

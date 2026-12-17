@@ -28,8 +28,10 @@ run: ## Run the API on your machine (uses .env)
 worker: ## Run the background worker (uses .env)
 	go run ./cmd/worker
 
+# -p 1: packages share one test database, and the ledger tests empty the
+# ledger tables, so database tests run one package at a time.
 test: ## Run all tests, including the database-backed ledger tests
-	go test -race -count=1 ./...
+	go test -race -count=1 -p 1 ./...
 
 test-unit: ## Run only tests that need no database
 	MOBTALE_TEST_DATABASE_URL= go test -race -count=1 ./...

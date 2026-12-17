@@ -15,6 +15,7 @@ func (a *Admin) Create(w http.ResponseWriter, r *http.Request) {
 		GigType       string               `json:"gigType"`
 		PricePaise    int64                `json:"pricePaise"`
 		RewardCredits int64                `json:"rewardCredits"`
+		DailyBudget   *int64               `json:"dailyBudgetPaise"`
 		StartsAt      time.Time            `json:"startsAt"`
 		EndsAt        *time.Time           `json:"endsAt"`
 		PlacementIDs  []string             `json:"placementIds"`
@@ -30,16 +31,17 @@ func (a *Admin) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	campaign, err := a.campaigns.CreateCampaign(r.Context(), models.NewCampaign{
-		BrandID:       req.BrandID,
-		Name:          req.Name,
-		GigType:       req.GigType,
-		PricePaise:    req.PricePaise,
-		RewardCredits: req.RewardCredits,
-		StartsAt:      req.StartsAt,
-		EndsAt:        req.EndsAt,
-		PlacementIDs:  req.PlacementIDs,
-		Creative:      req.Creative,
-		Poll:          models.PollInput{Question: req.Poll.Question, OptionLabels: req.Poll.Options, TimeLimitSeconds: req.Poll.TimeLimitSeconds},
+		BrandID:          req.BrandID,
+		Name:             req.Name,
+		GigType:          req.GigType,
+		PricePaise:       req.PricePaise,
+		RewardCredits:    req.RewardCredits,
+		DailyBudgetPaise: req.DailyBudget,
+		StartsAt:         req.StartsAt,
+		EndsAt:           req.EndsAt,
+		PlacementIDs:     req.PlacementIDs,
+		Creative:         req.Creative,
+		Poll:             models.PollInput{Question: req.Poll.Question, OptionLabels: req.Poll.Options, TimeLimitSeconds: req.Poll.TimeLimitSeconds},
 	})
 	if err != nil {
 		writeCampaignError(w, r, a.log, err)

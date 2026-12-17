@@ -15,6 +15,9 @@ type campaignResponse struct {
 	PricePaise    int64                `json:"pricePaise"`
 	RewardCredits int64                `json:"rewardCredits"`
 	BudgetPaise   int64                `json:"budgetPaise"`
+	DailyBudget   *int64               `json:"dailyBudgetPaise,omitempty"`
+	SpentToday    int64                `json:"spentTodayPaise"`
+	ServingNow    bool                 `json:"servingNow"`
 	StartsAt      time.Time            `json:"startsAt"`
 	EndsAt        *time.Time           `json:"endsAt,omitempty"`
 	PlacementIDs  []string             `json:"placementIds"`
@@ -22,6 +25,8 @@ type campaignResponse struct {
 	Poll          models.Poll          `json:"poll"`
 	CreatedAt     time.Time            `json:"createdAt"`
 	UpdatedAt     time.Time            `json:"updatedAt"`
+	EndedAt       *time.Time           `json:"endedAt,omitempty"`
+	RefundedAt    *time.Time           `json:"refundedAt,omitempty"`
 }
 
 func newCampaignResponse(c models.Campaign) campaignResponse {
@@ -34,6 +39,9 @@ func newCampaignResponse(c models.Campaign) campaignResponse {
 		PricePaise:    c.PricePaise,
 		RewardCredits: c.RewardCredits,
 		BudgetPaise:   c.BudgetPaise,
+		DailyBudget:   c.DailyBudgetPaise,
+		SpentToday:    c.SpentTodayPaise,
+		ServingNow:    c.ServingNow,
 		StartsAt:      c.StartsAt,
 		EndsAt:        c.EndsAt,
 		PlacementIDs:  c.PlacementIDs,
@@ -41,5 +49,7 @@ func newCampaignResponse(c models.Campaign) campaignResponse {
 		Poll:          c.Poll,
 		CreatedAt:     c.CreatedAt,
 		UpdatedAt:     c.UpdatedAt,
+		EndedAt:       c.EndedAt,
+		RefundedAt:    c.RefundedAt,
 	}
 }

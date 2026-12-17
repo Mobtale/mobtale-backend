@@ -8,11 +8,12 @@ import (
 )
 
 type Campaigns struct {
-	pool     *pgxpool.Pool
-	ledger   *ledgerservices.Ledger
-	settings models.Settings
+	pool       *pgxpool.Pool
+	ledger     *ledgerservices.Ledger
+	placements models.PlacementLookup
+	settings   models.Settings
 }
 
-func NewCampaigns(pool *pgxpool.Pool, ledger *ledgerservices.Ledger, settings models.Settings) *Campaigns {
-	return &Campaigns{pool: pool, ledger: ledger, settings: settings}
+func NewCampaigns(pool *pgxpool.Pool, ledger *ledgerservices.Ledger, placements models.PlacementLookup, settings models.Settings) *Campaigns {
+	return &Campaigns{pool: pool, ledger: ledger, placements: placements, settings: settings}
 }

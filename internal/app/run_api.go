@@ -8,9 +8,6 @@ import (
 	"os/signal"
 	"syscall"
 
-	campaignmodels "github.com/Mobtale/mobtale-backend/internal/campaigns/models"
-	campaignservices "github.com/Mobtale/mobtale-backend/internal/campaigns/services"
-	ledgerservices "github.com/Mobtale/mobtale-backend/internal/ledger/services"
 	"github.com/Mobtale/mobtale-backend/internal/platform/config"
 	"github.com/Mobtale/mobtale-backend/internal/platform/db"
 	"github.com/Mobtale/mobtale-backend/internal/platform/logging"
@@ -45,21 +42,20 @@ func RunAPI() int {
 		}
 	}
 
+	tenancy := tenancyservices.NewTenancy(pool)
 	handler := routes.Build(log, routes.Dependencies{
 		Pool:             pool,
 		ReadinessTimeout: cfg.HTTP.ReadinessTimeout,
 		MaxBodyBytes:     cfg.HTTP.MaxBodyBytes,
 		AdminToken:       cfg.Admin.Token,
-		Tenancy:          tenancyservices.NewTenancy(pool),
+		Tenancy:          tenancy,
 		Sessions: sessionservices.NewSessions(pool, sessionmodels.Settings{
 			TTL:          cfg.Session.TTL,
 			RateWindow:   cfg.Session.RateWindow,
 			PerAppLimit:  cfg.Session.PerAppLimit,
 			PerUserLimit: cfg.Session.PerUserLimit,
 		}),
-		Campaigns: campaignservices.NewCampaigns(pool, ledgerservices.NewLedger(pool), campaignmodels.Settings{
-			CreditValuePaise: cfg.Credits.ValuePaise,
-		}),
+		Campaigns:     newCampaigns(pool, tenancy, cfg),
 		MinSDKVersion: cfg.SDK.MinVersion,
 	})
 	server := newHTTPServer(cfg.HTTP, handler)
