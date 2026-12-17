@@ -13,4 +13,5 @@ type Config struct {
 	SDK         SDK
 	Credits     Credits
 	Campaigns   Campaigns
+	Decisioning Decisioning
 }

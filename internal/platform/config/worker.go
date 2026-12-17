@@ -9,4 +9,7 @@ type Worker struct {
 	SessionCleanupBatch     int
 	CampaignExpiryInterval  time.Duration
 	CampaignExpiryBatch     int
+	DecisionCleanupInterval time.Duration
+	DecisionRetention       time.Duration
+	DecisionCleanupBatch    int
 }

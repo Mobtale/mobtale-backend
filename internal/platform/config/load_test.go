@@ -9,7 +9,8 @@ import (
 
 func TestLoadReadsEnvFile(t *testing.T) {
 	unsetEnv(t, "MOBTALE_DATABASE_URL", "MOBTALE_HTTP_READ_TIMEOUT", "MOBTALE_ADMIN_TOKEN", "MOBTALE_SDK_SESSION_TTL", "MOBTALE_SDK_SESSION_PER_USER_LIMIT", "MOBTALE_SDK_MIN_VERSION", "MOBTALE_CREDIT_VALUE_PAISE",
-		"MOBTALE_CAMPAIGN_DAY_TIMEZONE", "MOBTALE_ADMIN_PAGE_SIZE_DEFAULT", "MOBTALE_ADMIN_PAGE_SIZE_MAX", "MOBTALE_CAMPAIGN_EXPIRY_INTERVAL", "MOBTALE_CAMPAIGN_EXPIRY_BATCH")
+		"MOBTALE_CAMPAIGN_DAY_TIMEZONE", "MOBTALE_ADMIN_PAGE_SIZE_DEFAULT", "MOBTALE_ADMIN_PAGE_SIZE_MAX", "MOBTALE_CAMPAIGN_EXPIRY_INTERVAL", "MOBTALE_CAMPAIGN_EXPIRY_BATCH",
+		"MOBTALE_DECISION_MAX_GIGS", "MOBTALE_DELIVERY_TTL", "MOBTALE_DECISION_EMPTY_RETRY_AFTER", "MOBTALE_PACING_SLACK_BASIS_POINTS", "MOBTALE_DELIVERY_SIGNING_KEY")
 	t.Setenv("MOBTALE_ENV_FILE", writeEnvFile(t, "MOBTALE_DATABASE_URL=postgres://from-file\nMOBTALE_HTTP_READ_TIMEOUT=30s\nMOBTALE_ADMIN_TOKEN=file-token\n"))
 
 	cfg, err := Load()
@@ -36,6 +37,32 @@ func TestLoadReadsEnvFile(t *testing.T) {
 	}
 	if cfg.Worker.CampaignExpiryInterval != time.Minute || cfg.Worker.CampaignExpiryBatch != 100 {
 		t.Fatalf("Worker = %+v, want campaign expiry every 1m in batches of 100", cfg.Worker)
+	}
+	d := cfg.Decisioning
+	if d.MaxGigs != 3 || d.DeliveryTTL != 30*time.Minute || d.EmptyRetryAfter != 30*time.Minute || d.PacingSlackBasisPoints != 1000 || d.SigningKey != "" {
+		t.Fatalf("Decisioning = %+v, want 3 gigs, 30m TTL and retry, 10%% slack and no key", d)
+	}
+	if d.UserDailyCompletionCap != 10 || d.UserCampaignDailyCompletionCap != 1 || d.RateWindow != time.Minute || d.RequestLimit != 30 {
+		t.Fatalf("Decisioning = %+v, want caps 10 and 1, and 30 requests a minute", d)
+	}
+	w := cfg.Worker
+	if w.DecisionCleanupInterval != time.Hour || w.DecisionRetention != 90*24*time.Hour || w.DecisionCleanupBatch != 1000 {
+		t.Fatalf("Worker = %+v, want decision log cleanup hourly, 90 days kept, batches of 1000", w)
+	}
+}
+
+func TestLoadRejectsBadDecisioningSettings(t *testing.T) {
+	t.Setenv("MOBTALE_ENV_FILE", writeEnvFile(t, ""))
+	t.Setenv("MOBTALE_DATABASE_URL", "postgres://x")
+	t.Setenv("MOBTALE_DECISION_MAX_GIGS", "4")
+	t.Setenv("MOBTALE_PACING_SLACK_BASIS_POINTS", "10001")
+	t.Setenv("MOBTALE_DELIVERY_SIGNING_KEY", "too-short")
+
+	_, err := Load()
+	for _, want := range []error{ErrDecisionMaxGigsRange, ErrPacingSlackRange, ErrSigningKeyTooShort} {
+		if !errors.Is(err, want) {
+			t.Errorf("err = %v, want it to include %v", err, want)
+		}
 	}
 }
 

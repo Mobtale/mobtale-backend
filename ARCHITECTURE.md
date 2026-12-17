@@ -56,11 +56,11 @@ internal/ledger/
 | Module | Responsibility | Status |
 | --- | --- | --- |
 | `ledger` | Double-entry money: accounts, balanced idempotent transactions, integrity | Done |
-| `tenancy` | Brands, publishers, apps, placements, roles, API credentials | Done (roles with `admin`) |
+| `tenancy` | Brands, publishers, apps, placements, blocked brands, roles, API credentials | Done (roles with `admin`) |
 | `session` | Partner secret → short-lived user session token | Done |
 | `campaigns` | Lifecycle, budgets (funded and refunded via ledger), daily budgets, schedules, creatives, admin list | Done |
-| `decisioning` | Eligibility filters + scoring, signed `delivery_id`, decision log | Next |
-| `events` | Batched SDK events, dedupe by session + sequence | Planned |
+| `decisioning` | Eligibility filters (schedule, budgets, placement, daily pacing, blocked brands, user caps) + ranking, budget held by open deliveries, signed `delivery_id`, decision and delivery log, rate limit | Done (V0) |
+| `events` | Batched SDK events, dedupe by session + sequence | Next |
 | `verification` | Start token, completion checks, fraud flags | Planned |
 | `credits` | Partner-scoped balances, history, expiry, reversals | Planned |
 | `redemption` | Reserve → confirm / cancel | Planned |
