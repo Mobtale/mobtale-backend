@@ -1,0 +1,148 @@
+package routes_test
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"testing"
+	"time"
+
+	"github.com/getkin/kin-openapi/openapi3"
+	"github.com/getkin/kin-openapi/openapi3filter"
+	"github.com/getkin/kin-openapi/routers"
+	"github.com/getkin/kin-openapi/routers/legacy"
+
+	"github.com/Mobtale/mobtale-backend/api"
+	"github.com/Mobtale/mobtale-backend/internal/platform/config"
+	"github.com/Mobtale/mobtale-backend/internal/platform/db"
+	"github.com/Mobtale/mobtale-backend/internal/routes"
+	tenancyservices "github.com/Mobtale/mobtale-backend/internal/tenancy/services"
+)
+
+const (
+	testDatabaseURLEnv = "MOBTALE_TEST_DATABASE_URL"
+	testAdminToken     = "test-admin-token"
+	testMaxBodyBytes   = 1 << 16
+)
+
+type testServer struct {
+	t       *testing.T
+	handler http.Handler
+	router  routers.Router
+}
+
+type testResponse struct {
+	Status int
+	Header http.Header
+	Body   map[string]any
+}
+
+func newTestServer(t *testing.T, adminToken string) *testServer {
+	t.Helper()
+	url := os.Getenv(testDatabaseURLEnv)
+	if url == "" {
+		t.Skip(testDatabaseURLEnv + " not set")
+	}
+	ctx := context.Background()
+	pool, err := db.Open(ctx, config.Database{URL: url, MaxConns: 10, MaxConnIdleTime: time.Minute, PingTimeout: 5 * time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	if err := db.Migrate(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+	handler := routes.Build(slog.New(slog.NewTextHandler(io.Discard, nil)), routes.Dependencies{
+		Pool:             pool,
+		ReadinessTimeout: time.Second,
+		MaxBodyBytes:     testMaxBodyBytes,
+		AdminToken:       adminToken,
+		Tenancy:          tenancyservices.NewTenancy(pool),
+	})
+	return &testServer{t: t, handler: handler, router: contractRouter(t)}
+}
+
+func contractRouter(t *testing.T) routers.Router {
+	t.Helper()
+	spec, err := openapi3.NewLoader().LoadFromData(api.OpenAPISpec())
+	if err != nil {
+		t.Fatal(err)
+	}
+	spec.Servers = nil
+	router, err := legacy.NewRouter(spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return router
+}
+
+// Sends a request through the real routes and checks the response against api/openapi.yaml.
+func (s *testServer) do(method, path, bearer, rawBody string) testResponse {
+	s.t.Helper()
+	req := httptest.NewRequest(method, path, bytes.NewBufferString(rawBody))
+	if rawBody != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	if bearer != "" {
+		req.Header.Set("Authorization", "Bearer "+bearer)
+	}
+	rec := httptest.NewRecorder()
+	s.handler.ServeHTTP(rec, req)
+
+	s.checkAgainstContract(req, rec)
+
+	var body map[string]any
+	if rec.Body.Len() > 0 {
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			s.t.Fatalf("%s %s: response is not JSON: %q", method, path, rec.Body.String())
+		}
+	}
+	return testResponse{Status: rec.Code, Header: rec.Header(), Body: body}
+}
+
+func (s *testServer) checkAgainstContract(req *http.Request, rec *httptest.ResponseRecorder) {
+	s.t.Helper()
+	route, pathParams, err := s.router.FindRoute(req)
+	if err != nil {
+		s.t.Fatalf("%s %s is not in the contract: %v", req.Method, req.URL.Path, err)
+	}
+	input := &openapi3filter.ResponseValidationInput{
+		RequestValidationInput: &openapi3filter.RequestValidationInput{
+			Request:    req,
+			PathParams: pathParams,
+			Route:      route,
+		},
+		Status:  rec.Code,
+		Header:  rec.Header(),
+		Body:    io.NopCloser(bytes.NewReader(rec.Body.Bytes())),
+		Options: &openapi3filter.Options{IncludeResponseStatus: true},
+	}
+	if err := openapi3filter.ValidateResponse(context.Background(), input); err != nil {
+		s.t.Fatalf("%s %s returned %d, which breaks the contract: %v\nbody: %s", req.Method, req.URL.Path, rec.Code, err, rec.Body.String())
+	}
+}
+
+func (s *testServer) mustCreate(path, rawBody, idField string) string {
+	s.t.Helper()
+	res := s.do(http.MethodPost, path, testAdminToken, rawBody)
+	if res.Status != http.StatusCreated {
+		s.t.Fatalf("POST %s: status %d, body %v", path, res.Status, res.Body)
+	}
+	id, _ := res.Body[idField].(string)
+	if id == "" {
+		s.t.Fatalf("POST %s: no %s in %v", path, idField, res.Body)
+	}
+	return id
+}
+
+func wantError(t *testing.T, res testResponse, status int, code string) {
+	t.Helper()
+	if res.Status != status || res.Body["code"] != code {
+		t.Fatalf("got %d %v, want %d %s", res.Status, res.Body, status, code)
+	}
+}

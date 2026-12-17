@@ -8,4 +8,5 @@ type Config struct {
 	HTTP        HTTP
 	Database    Database
 	Worker      Worker
+	Admin       Admin
 }

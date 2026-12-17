@@ -9,7 +9,11 @@ info:
 
     Callers and authentication:
     - Partner backend: `Authorization: Bearer <partner API secret>`. The secret
-      never leaves the partner's server.
+      never leaves the partner's server. Each secret belongs to one publisher
+      app and one environment (sandbox or live).
+    - Mobtale admin: `Authorization: Bearer <admin token>` for the `/v1/admin`
+      routes that set up tenants. These routes are off unless the server has
+      an admin token configured.
     - SDK: `Authorization: Bearer <session token>` from `POST /v1/sdk/sessions`.
       Every SDK request also sends `X-SDK-Version`, `X-Platform` and
       `X-Device-Id`. The first SDK call binds the device to the session; later
@@ -43,6 +47,8 @@ tags:
   - name: redemptions
   - name: events
   - name: health
+  - name: partner
+  - name: admin
 paths:
   /healthz:
     get:
@@ -479,8 +485,204 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
 
+  /v1/partner/me:
+    get:
+      tags: [partner]
+      operationId: getPartnerIdentity
+      summary: Which publisher, app and environment this API secret belongs to
+      description: Lets a partner check its secret works before going further.
+      security:
+        - partnerSecret: []
+      responses:
+        "200":
+          description: The secret's owner
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerIdentity"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/brands:
+    post:
+      tags: [admin]
+      operationId: createBrand
+      summary: Add an advertiser brand
+      security:
+        - adminToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBrandRequest"
+      responses:
+        "201":
+          description: Brand created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminBrand"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/publishers:
+    post:
+      tags: [admin]
+      operationId: createPublisher
+      summary: Add a publisher (the company whose apps show gigs)
+      security:
+        - adminToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePublisherRequest"
+      responses:
+        "201":
+          description: Publisher created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Publisher"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/publishers/{publisherId}/apps:
+    post:
+      tags: [admin]
+      operationId: createApp
+      summary: Add an app to a publisher
+      security:
+        - adminToken: []
+      parameters:
+        - $ref: "#/components/parameters/PublisherId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAppRequest"
+      responses:
+        "201":
+          description: App created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/App"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/apps/{appId}/placements:
+    post:
+      tags: [admin]
+      operationId: createPlacement
+      summary: Add a placement (a spot in the app where gigs show)
+      security:
+        - adminToken: []
+      parameters:
+        - $ref: "#/components/parameters/AppId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePlacementRequest"
+      responses:
+        "201":
+          description: Placement created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminPlacement"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/apps/{appId}/api-credentials:
+    post:
+      tags: [admin]
+      operationId: issueApiCredential
+      summary: Issue an API secret for an app and environment
+      description: The secret is returned once, in this response only. Mobtale stores only a hash, so a lost secret is replaced, never recovered.
+      security:
+        - adminToken: []
+      parameters:
+        - $ref: "#/components/parameters/AppId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IssueApiCredentialRequest"
+      responses:
+        "201":
+          description: Credential issued; `secret` is shown only now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedApiCredential"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/api-credentials/{credentialId}/revoke:
+    post:
+      tags: [admin]
+      operationId: revokeApiCredential
+      summary: Revoke an API secret
+      description: Takes effect on the next request. Revoking a revoked credential returns it unchanged.
+      security:
+        - adminToken: []
+      parameters:
+        - $ref: "#/components/parameters/CredentialId"
+      responses:
+        "200":
+          description: Credential revoked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiCredential"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
 components:
   securitySchemes:
+    adminToken:
+      type: http
+      scheme: bearer
+      description: Mobtale admin token. Internal only.
     partnerSecret:
       type: http
       scheme: bearer
@@ -491,6 +693,24 @@ components:
       description: Session token from `POST /v1/sdk/sessions`, valid about 15 minutes.
 
   parameters:
+    PublisherId:
+      name: publisherId
+      in: path
+      required: true
+      schema:
+        type: string
+    AppId:
+      name: appId
+      in: path
+      required: true
+      schema:
+        type: string
+    CredentialId:
+      name: credentialId
+      in: path
+      required: true
+      schema:
+        type: string
     SdkVersion:
       name: X-SDK-Version
       in: header
@@ -538,6 +758,12 @@ components:
         $ref: "#/components/schemas/PartnerUserRef"
 
   responses:
+    AdminUnauthorized:
+      description: Missing or wrong admin token (`INVALID_ADMIN_TOKEN`)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
     BadRequest:
       description: The request is malformed (`INVALID_REQUEST`)
       content:
@@ -622,6 +848,7 @@ components:
       enum:
         - INVALID_REQUEST
         - INVALID_API_SECRET
+        - INVALID_ADMIN_TOKEN
         - SESSION_EXPIRED
         - NOT_FOUND
         - DELIVERY_INVALID
@@ -679,6 +906,154 @@ components:
           format: date-time
         environment:
           $ref: "#/components/schemas/Environment"
+
+    TenantName:
+      type: string
+      minLength: 1
+      maxLength: 120
+
+    PartnerIdentity:
+      type: object
+      required: [publisherId, appId, environment, credentialId]
+      properties:
+        publisherId:
+          type: string
+        appId:
+          type: string
+        environment:
+          $ref: "#/components/schemas/Environment"
+        credentialId:
+          type: string
+
+    CreateBrandRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          $ref: "#/components/schemas/TenantName"
+
+    AdminBrand:
+      type: object
+      required: [brandId, name, createdAt]
+      properties:
+        brandId:
+          type: string
+        name:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    CreatePublisherRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          $ref: "#/components/schemas/TenantName"
+
+    Publisher:
+      type: object
+      required: [publisherId, name, createdAt]
+      properties:
+        publisherId:
+          type: string
+        name:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    CreateAppRequest:
+      type: object
+      required: [name, platform]
+      properties:
+        name:
+          $ref: "#/components/schemas/TenantName"
+        platform:
+          $ref: "#/components/schemas/Platform"
+
+    App:
+      type: object
+      required: [appId, publisherId, name, platform, createdAt]
+      properties:
+        appId:
+          type: string
+        publisherId:
+          type: string
+        name:
+          type: string
+        platform:
+          $ref: "#/components/schemas/Platform"
+        createdAt:
+          type: string
+          format: date-time
+
+    CreatePlacementRequest:
+      type: object
+      required: [name, gigTypes]
+      properties:
+        name:
+          $ref: "#/components/schemas/TenantName"
+        gigTypes:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/GigType"
+
+    AdminPlacement:
+      type: object
+      required: [placementId, appId, name, gigTypes, createdAt]
+      properties:
+        placementId:
+          type: string
+        appId:
+          type: string
+        name:
+          type: string
+        gigTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/GigType"
+        createdAt:
+          type: string
+          format: date-time
+
+    IssueApiCredentialRequest:
+      type: object
+      required: [environment]
+      properties:
+        environment:
+          $ref: "#/components/schemas/Environment"
+
+    ApiCredential:
+      type: object
+      required: [credentialId, appId, environment, secretPrefix, createdAt]
+      properties:
+        credentialId:
+          type: string
+        appId:
+          type: string
+        environment:
+          $ref: "#/components/schemas/Environment"
+        secretPrefix:
+          type: string
+          description: First characters of the secret, to tell secrets apart.
+        createdAt:
+          type: string
+          format: date-time
+        revokedAt:
+          type: string
+          format: date-time
+
+    IssuedApiCredential:
+      allOf:
+        - $ref: "#/components/schemas/ApiCredential"
+        - type: object
+          required: [secret]
+          properties:
+            secret:
+              type: string
+              description: The full secret. Returned once and never again.
 
     PartnerConfig:
       type: object

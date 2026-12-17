@@ -40,7 +40,9 @@ credit type, one redemption path.
    `GET /v1/credits/balance`, `GET /v1/credits/transactions`,
    `POST /v1/redemptions`, `POST /v1/redemptions/{id}/confirm|cancel`,
    `POST /v1/events:batch`
-2. `tenancy`
+2. Done: `tenancy` (brands, publishers, apps, placements, hashed API secrets,
+   `/v1/admin` setup routes behind `MOBTALE_ADMIN_TOKEN`). Dashboard users and
+   roles come with `admin`.
 3. `session`
 4. `campaigns`
 5. `decisioning` V0
