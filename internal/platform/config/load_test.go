@@ -65,6 +65,9 @@ func TestLoadReadsEnvFile(t *testing.T) {
 	if cfg.Redemption.TTL != 15*time.Minute || w.RedemptionExpiryInterval != time.Minute || w.RedemptionExpiryBatch != 500 {
 		t.Fatalf("redemption = %v, expiry every %v in batches of %d", cfg.Redemption.TTL, w.RedemptionExpiryInterval, w.RedemptionExpiryBatch)
 	}
+	if cfg.Credits.ExpireAfterDays != nil || w.CreditExpiryInterval != time.Hour || w.CreditExpiryBatch != 500 {
+		t.Fatalf("credit expiry after %v days, every %v in batches of %d; want off, hourly, 500", cfg.Credits.ExpireAfterDays, w.CreditExpiryInterval, w.CreditExpiryBatch)
+	}
 	if p := cfg.PartnerConfig; p.CacheTTL != 5*time.Minute || p.Theme.Mode != "system" || p.Theme.PrimaryColor != "" || p.Theme.FontFamily != "" || p.Theme.CornerRadiusPx != nil {
 		t.Fatalf("PartnerConfig = %+v, want a 5m cache and the SDK's own theme in system mode", p)
 	}
@@ -98,6 +101,16 @@ func TestLoadRejectsBadEventSettings(t *testing.T) {
 	}
 }
 
+func TestLoadReadsCreditExpiry(t *testing.T) {
+	t.Setenv("MOBTALE_ENV_FILE", writeEnvFile(t, ""))
+	t.Setenv("MOBTALE_DATABASE_URL", "postgres://x")
+	t.Setenv("MOBTALE_CREDIT_EXPIRE_AFTER_DAYS", "90")
+	cfg, err := Load()
+	if err != nil || cfg.Credits.ExpireAfterDays == nil || *cfg.Credits.ExpireAfterDays != 90 {
+		t.Fatalf("expire after %v, err %v; want 90 days", cfg.Credits.ExpireAfterDays, err)
+	}
+}
+
 func TestLoadRejectsBadCreditAndVerificationSettings(t *testing.T) {
 	t.Setenv("MOBTALE_ENV_FILE", writeEnvFile(t, ""))
 	t.Setenv("MOBTALE_DATABASE_URL", "postgres://x")
@@ -105,9 +118,10 @@ func TestLoadRejectsBadCreditAndVerificationSettings(t *testing.T) {
 	t.Setenv("MOBTALE_MIN_WATCH_BASIS_POINTS", "12000")
 	t.Setenv("MOBTALE_CREDIT_HISTORY_PAGE_SIZE_MAX", "500")
 	t.Setenv("MOBTALE_CREDIT_ICON_URL", "http://example.com/coin.png")
+	t.Setenv("MOBTALE_CREDIT_EXPIRE_AFTER_DAYS", "0")
 
 	_, err := Load()
-	for _, want := range []error{ErrPublisherShareRange, ErrMinWatchRange, ErrCreditHistoryPageSizes, ErrCreditIconURL} {
+	for _, want := range []error{ErrPublisherShareRange, ErrMinWatchRange, ErrCreditHistoryPageSizes, ErrCreditIconURL, ErrCreditExpiryDays} {
 		if !errors.Is(err, want) {
 			t.Errorf("err = %v, want it to include %v", err, want)
 		}

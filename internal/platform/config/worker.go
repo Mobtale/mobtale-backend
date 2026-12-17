@@ -23,6 +23,9 @@ type Worker struct {
 	// holding credits at expiry either way.
 	RedemptionExpiryInterval time.Duration
 	RedemptionExpiryBatch    int
+	// Credit expiry runs only when MOBTALE_CREDIT_EXPIRE_AFTER_DAYS is set.
+	CreditExpiryInterval time.Duration
+	CreditExpiryBatch    int
 	// The worker sends due webhooks every WebhookDeliveryInterval, up to
 	// WebhookDeliveryBatch at a time.
 	WebhookDeliveryInterval time.Duration

@@ -1,5 +1,7 @@
 package models
 
+import "time"
+
 type Settings struct {
 	// CreditValuePaise is what one credit is worth. Wallets hold paise, so a
 	// balance in credits is its paise divided by this.
@@ -12,4 +14,7 @@ type Settings struct {
 	PublisherShareBasisPoints int64
 	PageSizeDefault           int
 	PageSizeMax               int
+	// ExpireAfter is how long earned credits last before the worker expires
+	// what is left of them, oldest first. Zero means credits never expire.
+	ExpireAfter time.Duration
 }

@@ -28,3 +28,13 @@ func TestReverseNegatesEveryEntry(t *testing.T) {
 		}
 	}
 }
+
+func TestExpireCreditsBalancesAndRejectsZero(t *testing.T) {
+	entries, err := ExpireCredits(3, 5, 300)
+	if err != nil || sumOf(entries) != 0 || entries[0].Amount != -300 {
+		t.Fatalf("got %v, %v", entries, err)
+	}
+	if _, err := ExpireCredits(3, 5, 0); err == nil {
+		t.Fatal("expected error for zero amount")
+	}
+}

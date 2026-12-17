@@ -87,3 +87,27 @@ func TestRedemptionKeyIsPerRedemption(t *testing.T) {
 		t.Fatal("redemption keys must be stable and distinct")
 	}
 }
+
+func TestExpirablePaiseUsesOldestCreditsFirst(t *testing.T) {
+	cases := []struct {
+		name                                  string
+		earnedBefore, debited, reserved, want int64
+	}{
+		{"nothing spent", 1000, 0, 0, 1000},
+		{"spends come out of old credits", 1000, 600, 0, 400},
+		{"reservations hold old credits", 1000, 600, 300, 100},
+		{"everything old already gone", 1000, 1500, 0, 0},
+		{"partial credit rounds down", 1050, 0, 0, 1000},
+	}
+	for _, c := range cases {
+		if got := rules.ExpirablePaise(c.earnedBefore, c.debited, c.reserved, 100); got != c.want {
+			t.Errorf("%s: got %d, want %d", c.name, got, c.want)
+		}
+	}
+}
+
+func TestExpiryKeyChangesWithEachExpiry(t *testing.T) {
+	if rules.ExpiryKey(7, 0) == rules.ExpiryKey(7, 500) || rules.ExpiryKey(7, 0) == rules.ExpiryKey(8, 0) {
+		t.Fatal("expiry keys must differ by wallet and by what has left it")
+	}
+}
