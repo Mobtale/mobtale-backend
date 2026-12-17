@@ -111,7 +111,7 @@ func (f fixture) mustRequester(t *testing.T, partnerUserRef string) models.Reque
 func (f fixture) events(change func(*models.Settings)) *services.Events {
 	settings := models.Settings{
 		MaxBatchEvents: 100, MaxPropertiesBytes: 2048, MaxPropertyKeys: 20, MaxPropertyStringLength: 256,
-		RateWindow: time.Minute, SessionLimit: 1000,
+		RateWindow: time.Minute, SessionLimit: 1000, DayLocation: time.UTC, MaxSummaryDays: 31,
 	}
 	if change != nil {
 		change(&settings)

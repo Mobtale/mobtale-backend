@@ -1048,6 +1048,73 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
 
+  /v1/admin/reports/events:
+    get:
+      tags: [admin]
+      operationId: getEventSummaries
+      summary: Daily summaries of SDK events, for reporting
+      description: |
+        One row per day, publisher, app, environment, campaign and event name.
+        The worker builds the rows from stored events every few minutes
+        (5 unless configured), so the newest events can take that long to
+        show. A day is counted by when the server received each event, in
+        the business time zone (Asia/Kolkata unless configured), because the
+        SDK's clock is not trusted.
+
+        `campaignId` is set only for events linked to one of that campaign's
+        deliveries; other events, such as `sdk_initialized`, have none.
+        `users` and `sessions` are distinct within the row's day, so they
+        cannot be summed across days or rows. Summaries outlive the raw
+        events, which are deleted after the retention period.
+
+        `from` and `to` are dates, both included, and may span at most the
+        server's limit (92 days unless configured). Rows are ordered by day,
+        then publisher, app, environment, campaign and name.
+      security:
+        - adminToken: []
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: publisherId
+          in: query
+          schema:
+            type: string
+        - name: appId
+          in: query
+          schema:
+            type: string
+        - name: campaignId
+          in: query
+          schema:
+            type: string
+        - name: environment
+          in: query
+          schema:
+            $ref: "#/components/schemas/Environment"
+      responses:
+        "200":
+          description: The summaries for the range, possibly none
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventSummaries"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
 components:
   securitySchemes:
     adminToken:
@@ -2058,6 +2125,54 @@ components:
         duplicates:
           type: integer
           minimum: 0
+
+    EventSummaries:
+      type: object
+      required: [from, to, rows]
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/EventSummary"
+
+    EventSummary:
+      type: object
+      required: [day, publisherId, appId, environment, name, events, users, sessions]
+      properties:
+        day:
+          type: string
+          format: date
+        publisherId:
+          type: string
+        appId:
+          type: string
+        environment:
+          $ref: "#/components/schemas/Environment"
+        campaignId:
+          type: string
+          description: Absent for events not linked to a delivery.
+        name:
+          $ref: "#/components/schemas/SdkEventName"
+        events:
+          type: integer
+          format: int64
+          minimum: 1
+        users:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Distinct users that day; not summable across days.
+        sessions:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Distinct SDK sessions that day; not summable across days.
 
     WebhookEvent:
       type: object

@@ -18,5 +18,7 @@ func NewEvents(pool *pgxpool.Pool, decisioning *decisioningservices.Decisioning,
 		MaxPropertyStringLength: cfg.Events.MaxPropertyStringLength,
 		RateWindow:              cfg.Events.RateWindow,
 		SessionLimit:            cfg.Events.SessionLimit,
+		DayLocation:             cfg.Campaigns.DayLocation,
+		MaxSummaryDays:          cfg.Events.MaxSummaryDays,
 	})
 }

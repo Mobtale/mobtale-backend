@@ -11,4 +11,7 @@ type Events struct {
 	// One SDK session may send at most SessionLimit events in any RateWindow.
 	RateWindow   time.Duration
 	SessionLimit int
+	// MaxSummaryDays is the longest date range one admin request for daily
+	// event summaries may cover.
+	MaxSummaryDays int
 }

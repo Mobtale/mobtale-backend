@@ -56,6 +56,9 @@ func Build(log *slog.Logger, deps Dependencies) http.Handler {
 		for _, action := range []string{campaignmodels.ActionApprove, campaignmodels.ActionPause, campaignmodels.ActionResume, campaignmodels.ActionEnd} {
 			mux.Handle("POST /v1/admin/campaigns/{campaignId}/"+action, adminOnly(campaigns.ChangeStatus(action)))
 		}
+
+		reports := eventhandlers.NewReports(deps.Events, log)
+		mux.Handle("GET /v1/admin/reports/events", adminOnly(reports.Summaries))
 	}
 
 	return httpx.WithRecover(log, httpx.WithRequestID(httpx.WithAccessLog(log, mux)))

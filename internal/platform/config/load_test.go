@@ -50,12 +50,15 @@ func TestLoadReadsEnvFile(t *testing.T) {
 	if w.DecisionCleanupInterval != time.Hour || w.DecisionRetention != 90*24*time.Hour || w.DecisionCleanupBatch != 1000 {
 		t.Fatalf("Worker = %+v, want decision log cleanup hourly, 90 days kept, batches of 1000", w)
 	}
+	if w.EventRollupInterval != 5*time.Minute || w.EventRollupLookback != 24*time.Hour {
+		t.Fatalf("event rollup = %v every %v, want 24h every 5m", w.EventRollupLookback, w.EventRollupInterval)
+	}
 	if w.EventCleanupInterval != time.Hour || w.EventRetention != 90*24*time.Hour || w.EventCleanupBatch != 5000 {
 		t.Fatalf("Worker = %+v, want event cleanup hourly, 90 days kept, batches of 5000", w)
 	}
 	e := cfg.Events
-	if e.MaxBatchEvents != 100 || e.MaxPropertiesBytes != 2048 || e.MaxPropertyKeys != 20 || e.MaxPropertyStringLength != 256 || e.RateWindow != time.Minute || e.SessionLimit != 600 {
-		t.Fatalf("Events = %+v, want 100 a batch, 2048 bytes, 20 keys, 256 characters and 600 a minute", e)
+	if e.MaxBatchEvents != 100 || e.MaxPropertiesBytes != 2048 || e.MaxPropertyKeys != 20 || e.MaxPropertyStringLength != 256 || e.RateWindow != time.Minute || e.SessionLimit != 600 || e.MaxSummaryDays != 92 {
+		t.Fatalf("Events = %+v, want 100 a batch, 2048 bytes, 20 keys, 256 characters 600 a minute and 92 summary days", e)
 	}
 }
 
@@ -64,9 +67,10 @@ func TestLoadRejectsBadEventSettings(t *testing.T) {
 	t.Setenv("MOBTALE_DATABASE_URL", "postgres://x")
 	t.Setenv("MOBTALE_EVENT_BATCH_MAX", "101")
 	t.Setenv("MOBTALE_EVENTS_PER_SESSION_LIMIT", "50")
+	t.Setenv("MOBTALE_EVENT_ROLLUP_LOOKBACK", "2160h")
 
 	_, err := Load()
-	for _, want := range []error{ErrEventBatchMaxRange, ErrEventLimitBelowBatch} {
+	for _, want := range []error{ErrEventBatchMaxRange, ErrEventLimitBelowBatch, ErrEventRollupLookback} {
 		if !errors.Is(err, want) {
 			t.Errorf("err = %v, want it to include %v", err, want)
 		}

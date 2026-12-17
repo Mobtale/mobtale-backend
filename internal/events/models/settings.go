@@ -12,4 +12,8 @@ type Settings struct {
 	// One session may send at most SessionLimit events in any RateWindow.
 	RateWindow   time.Duration
 	SessionLimit int
+	// DayLocation is the business time zone that daily summaries count in.
+	DayLocation *time.Location
+	// MaxSummaryDays is the longest range one summaries request may cover.
+	MaxSummaryDays int
 }

@@ -1,9 +1,11 @@
 package routes_test
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 )
 
 func (s *testServer) sendEvents(sessionToken, rawBody string) testResponse {
@@ -78,5 +80,58 @@ func TestEventBatchesPastTheLimitAreRefusedWithRetryAfter(t *testing.T) {
 	res := s.sendEvents(targets.sessionToken, batch(3))
 	if res.Status != http.StatusTooManyRequests || res.Body["code"] != "RATE_LIMITED" || res.Header.Get("Retry-After") == "" {
 		t.Fatalf("past %d events: %d %v %v", testEventLimit, res.Status, res.Header, res.Body)
+	}
+}
+
+func TestEventSummariesShowWhatTheWorkerRolledUp(t *testing.T) {
+	s := newTestServer(t, testAdminToken)
+	targets := s.mustAdTargets()
+	s.mustServingCampaign(targets.brandID, targets.placementID, 1000, 4)
+	ad := s.adRequest(targets.sessionToken, `{"placementId":"`+targets.placementID+`"}`)
+	if ad.Status != http.StatusOK {
+		t.Fatalf("ad request: %d %v", ad.Status, ad.Body)
+	}
+	deliveryID := ad.Body["gigs"].([]any)[0].(map[string]any)["deliveryId"].(string)
+	sent := s.sendEvents(targets.sessionToken, `{"events":[
+		{"eventId":"e-1","sequence":1,"name":"sdk_initialized","occurredAt":"2026-12-17T12:00:00Z"},
+		{"eventId":"e-2","sequence":2,"name":"gig_impression","occurredAt":"2026-12-17T12:00:01Z","deliveryId":"`+deliveryID+`"}
+	]}`)
+	if sent.Status != http.StatusAccepted {
+		t.Fatalf("send events: %d %v", sent.Status, sent.Body)
+	}
+	if _, err := s.events.RollUpEvents(context.Background(), time.Now(), time.Hour); err != nil {
+		t.Fatal(err)
+	}
+
+	today := time.Now().UTC().Format("2006-01-02")
+	res := s.do(http.MethodGet, "/v1/admin/reports/events?from="+today+"&to="+today+"&publisherId="+targets.publisherID, testAdminToken, "")
+	if res.Status != http.StatusOK {
+		t.Fatalf("summaries: %d %v", res.Status, res.Body)
+	}
+	rows := res.Body["rows"].([]any)
+	if len(rows) != 2 {
+		t.Fatalf("got %d rows %v, want sdk_initialized and gig_impression", len(rows), rows)
+	}
+	first, second := rows[0].(map[string]any), rows[1].(map[string]any)
+	if first["name"] != "sdk_initialized" || first["campaignId"] != nil || first["events"] != 1.0 {
+		t.Errorf("first row %v, want sdk_initialized with no campaign", first)
+	}
+	if second["name"] != "gig_impression" || second["campaignId"] == nil || second["users"] != 1.0 || second["sessions"] != 1.0 {
+		t.Errorf("second row %v, want gig_impression for the campaign", second)
+	}
+
+	tooLong := time.Now().UTC().AddDate(0, 0, -testSummaryMaxDays).Format("2006-01-02")
+	for name, query := range map[string]string{
+		"range too long":  "from=" + tooLong + "&to=" + today,
+		"not a date":      "from=yesterday&to=" + today,
+		"backwards":       "from=" + today + "&to=2020-01-01",
+		"bad environment": "from=" + today + "&to=" + today + "&environment=prod",
+	} {
+		if res := s.do(http.MethodGet, "/v1/admin/reports/events?"+query, testAdminToken, ""); res.Status != http.StatusBadRequest {
+			t.Errorf("%s: got %d %v", name, res.Status, res.Body)
+		}
+	}
+	if res := s.do(http.MethodGet, "/v1/admin/reports/events?from="+today+"&to="+today, "wrong-token", ""); res.Status != http.StatusUnauthorized {
+		t.Errorf("without the admin token: %d %v", res.Status, res.Body)
 	}
 }

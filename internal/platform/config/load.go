@@ -25,6 +25,7 @@ var (
 	ErrSigningKeyTooShort      = errors.New("config: MOBTALE_DELIVERY_SIGNING_KEY must be at least 32 characters when set")
 	ErrEventBatchMaxRange      = errors.New("config: MOBTALE_EVENT_BATCH_MAX must be 1 to 100")
 	ErrEventLimitBelowBatch    = errors.New("config: MOBTALE_EVENTS_PER_SESSION_LIMIT must not be below MOBTALE_EVENT_BATCH_MAX")
+	ErrEventRollupLookback     = errors.New("config: MOBTALE_EVENT_ROLLUP_LOOKBACK must be at least a day shorter than MOBTALE_EVENT_RETENTION, or rebuilt days would lose events already deleted")
 )
 
 // Load reads .env (or the file named by MOBTALE_ENV_FILE), then the
@@ -98,6 +99,7 @@ func Load() (Config, error) {
 			MaxPropertyStringLength: r.int("MOBTALE_EVENT_PROPERTY_STRING_MAX_LENGTH", 256),
 			RateWindow:              r.duration("MOBTALE_EVENT_RATE_WINDOW", time.Minute),
 			SessionLimit:            r.int("MOBTALE_EVENTS_PER_SESSION_LIMIT", 600),
+			MaxSummaryDays:          r.int("MOBTALE_EVENT_SUMMARY_MAX_DAYS", 92),
 		},
 		Worker: Worker{
 			LedgerIntegrityInterval: r.duration("MOBTALE_LEDGER_INTEGRITY_INTERVAL", time.Hour),
@@ -112,6 +114,8 @@ func Load() (Config, error) {
 			EventCleanupInterval:    r.duration("MOBTALE_EVENT_CLEANUP_INTERVAL", time.Hour),
 			EventRetention:          r.duration("MOBTALE_EVENT_RETENTION", 90*24*time.Hour),
 			EventCleanupBatch:       r.int("MOBTALE_EVENT_CLEANUP_BATCH", 5000),
+			EventRollupInterval:     r.duration("MOBTALE_EVENT_ROLLUP_INTERVAL", 5*time.Minute),
+			EventRollupLookback:     r.duration("MOBTALE_EVENT_ROLLUP_LOOKBACK", 24*time.Hour),
 		},
 	}
 	if cfg.Admin.PageSizeDefault > cfg.Admin.PageSizeMax {
@@ -131,6 +135,11 @@ func Load() (Config, error) {
 	}
 	if cfg.Events.SessionLimit < cfg.Events.MaxBatchEvents {
 		r.errs = append(r.errs, ErrEventLimitBelowBatch)
+	}
+	// A rebuilt day must still hold all its raw events, and the oldest one
+	// reached may start up to a day before now-lookback.
+	if cfg.Worker.EventRollupLookback+24*time.Hour >= cfg.Worker.EventRetention {
+		r.errs = append(r.errs, ErrEventRollupLookback)
 	}
 	if cfg.Database.URL == "" {
 		r.errs = append(r.errs, ErrMissingDatabaseURL)
