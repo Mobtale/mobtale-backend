@@ -4,9 +4,14 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	tenancyservices "github.com/Mobtale/mobtale-backend/internal/tenancy/services"
 )
 
 type Dependencies struct {
 	Pool             *pgxpool.Pool
 	ReadinessTimeout time.Duration
+	MaxBodyBytes     int64
+	AdminToken       string
+	Tenancy          *tenancyservices.Tenancy
 }

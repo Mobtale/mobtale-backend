@@ -10,4 +10,5 @@ type HTTP struct {
 	IdleTimeout       time.Duration
 	ShutdownTimeout   time.Duration
 	ReadinessTimeout  time.Duration
+	MaxBodyBytes      int64
 }

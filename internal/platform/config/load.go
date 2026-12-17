@@ -21,12 +21,16 @@ func Load() (Config, error) {
 			IdleTimeout:       envDuration("MOBTALE_HTTP_IDLE_TIMEOUT", 60*time.Second),
 			ShutdownTimeout:   envDuration("MOBTALE_HTTP_SHUTDOWN_TIMEOUT", 15*time.Second),
 			ReadinessTimeout:  envDuration("MOBTALE_HTTP_READINESS_TIMEOUT", 2*time.Second),
+			MaxBodyBytes:      int64(envInt("MOBTALE_HTTP_MAX_BODY_BYTES", 1<<20)),
 		},
 		Database: Database{
 			URL:             envString("MOBTALE_DATABASE_URL", ""),
 			MaxConns:        int32(envInt("MOBTALE_DB_MAX_CONNS", 20)),
 			MaxConnIdleTime: envDuration("MOBTALE_DB_MAX_CONN_IDLE_TIME", 5*time.Minute),
 			PingTimeout:     envDuration("MOBTALE_DB_PING_TIMEOUT", 5*time.Second),
+		},
+		Admin: Admin{
+			Token: envString("MOBTALE_ADMIN_TOKEN", ""),
 		},
 		Worker: Worker{
 			LedgerIntegrityInterval: envDuration("MOBTALE_LEDGER_INTEGRITY_INTERVAL", time.Hour),

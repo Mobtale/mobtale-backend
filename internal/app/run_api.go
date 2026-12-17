@@ -12,6 +12,7 @@ import (
 	"github.com/Mobtale/mobtale-backend/internal/platform/db"
 	"github.com/Mobtale/mobtale-backend/internal/platform/logging"
 	"github.com/Mobtale/mobtale-backend/internal/routes"
+	tenancyservices "github.com/Mobtale/mobtale-backend/internal/tenancy/services"
 )
 
 func RunAPI() int {
@@ -39,7 +40,14 @@ func RunAPI() int {
 		}
 	}
 
-	server := newHTTPServer(cfg.HTTP, routes.Build(log, routes.Dependencies{Pool: pool, ReadinessTimeout: cfg.HTTP.ReadinessTimeout}))
+	handler := routes.Build(log, routes.Dependencies{
+		Pool:             pool,
+		ReadinessTimeout: cfg.HTTP.ReadinessTimeout,
+		MaxBodyBytes:     cfg.HTTP.MaxBodyBytes,
+		AdminToken:       cfg.Admin.Token,
+		Tenancy:          tenancyservices.NewTenancy(pool),
+	})
+	server := newHTTPServer(cfg.HTTP, handler)
 	if err := serveUntilStopped(ctx, server, cfg.HTTP.ShutdownTimeout, log); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Error("api stopped", "error", err)
 		return 1
