@@ -1,0 +1,48 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+
+	"github.com/Mobtale/mobtale-backend/internal/platform/config"
+	"github.com/Mobtale/mobtale-backend/internal/platform/db"
+	"github.com/Mobtale/mobtale-backend/internal/platform/logging"
+	"github.com/Mobtale/mobtale-backend/internal/routes"
+)
+
+func RunAPI() int {
+	cfg, err := config.Load()
+	if err != nil {
+		logging.New("error").Error("load config", "error", err)
+		return 1
+	}
+	log := logging.New(cfg.LogLevel)
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	pool, err := db.Open(ctx, cfg.Database)
+	if err != nil {
+		log.Error("open database", "error", err)
+		return 1
+	}
+	defer pool.Close()
+
+	if cfg.AutoMigrate {
+		if err := db.Migrate(ctx, pool); err != nil {
+			log.Error("migrate", "error", err)
+			return 1
+		}
+	}
+
+	server := newHTTPServer(cfg.HTTP, routes.Build(log, routes.Dependencies{Pool: pool, ReadinessTimeout: cfg.HTTP.ReadinessTimeout}))
+	if err := serveUntilStopped(ctx, server, cfg.HTTP.ShutdownTimeout, log); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		log.Error("api stopped", "error", err)
+		return 1
+	}
+	return 0
+}
