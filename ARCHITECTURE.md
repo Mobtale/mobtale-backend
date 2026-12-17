@@ -1,0 +1,116 @@
+# Architecture
+
+Full design doc with diagrams: https://claude.ai/artifact/V8mwXcdnhiKZwiTE4NS5xS
+
+## System
+
+```
+Partner app (SDK + hosted Gig UI) ─┐
+Partner backend (API secret) ──────┼─► API gateway ─► Go API (cmd/api) ─► Postgres (source of truth)
+Dashboards (Next.js) ──────────────┘                                    ├► Redis (sessions, caps, pacing, cache)
+                                                                         └► Object storage + CDN (videos)
+                                    Go worker (cmd/worker) ─► Postgres / Redis / partner webhooks
+```
+
+- **One Go service, one Go worker**, same repo and codebase. Modules call each
+  other through Go interfaces in one process: no network hops, no distributed
+  transactions.
+- **Postgres** holds tenants, campaigns, ledger, credits, events, rollups,
+  outbox and audit. Money changes and their webhook outbox rows commit in one
+  transaction.
+- **Redis** is never the source of truth; everything in it can be rebuilt.
+
+## Repo layout
+
+```
+cmd/api/main.go            one line: os.Exit(app.RunAPI())
+cmd/worker/main.go         one line: os.Exit(app.RunWorker())
+internal/
+  app/                     process wiring: config, db, server, shutdown
+  routes/                  every HTTP route registered here
+  handlers/                cross-cutting handlers (health)
+  jobs/                    worker jobs
+  ledger/                  module (see below)
+  <module>/                tenancy, session, campaigns, decisioning, events,
+                           verification, credits, redemption, webhooks,
+                           reporting, admin
+  platform/
+    config/                env-based config, one struct per area
+    db/                    pool, embedded migrations
+    httpx/                 JSON, errors, request IDs, access log, recover
+    logging/               slog JSON logger
+```
+
+Module layout (example: `ledger`):
+
+```
+internal/ledger/
+  models/        Entry, Account, PostRequest, PostResult, errors ...  (one type per file)
+  posting/       Validate, SplitEngagement, VerifiedEngagement ...   (pure rules)
+  repository/    UpsertAccount, LockAccounts, WriteEntries ...       (one query per file)
+  services/      Ledger.Post, Ledger.EnsureAccount, CheckIntegrity   (orchestration)
+```
+
+## Modules
+
+| Module | Responsibility | Status |
+| --- | --- | --- |
+| `ledger` | Double-entry money: accounts, balanced idempotent transactions, integrity | Done |
+| `tenancy` | Brands, publishers, apps, placements, roles, API credentials | Next |
+| `session` | Partner secret → short-lived user session token | Next |
+| `campaigns` | Lifecycle, budgets (funded via ledger), schedules, creatives | Planned |
+| `decisioning` | Eligibility filters + scoring, signed `delivery_id`, decision log | Planned |
+| `events` | Batched SDK events, dedupe by session + sequence | Planned |
+| `verification` | Start token, completion checks, fraud flags | Planned |
+| `credits` | Partner-scoped balances, history, expiry, reversals | Planned |
+| `redemption` | Reserve → confirm / cancel | Planned |
+| `webhooks` | Signed outbox to partner backends | Planned |
+| `reporting` | Dashboard numbers from rollups | Planned |
+| `admin` | Approvals, emergency stop, audit | Planned |
+
+## Lifecycle of one gig
+
+1. Brand funds a campaign → `ledger`: brand cash → campaign budget.
+2. Mobtale approves it → `campaigns`.
+3. User opens Earn in the publisher app → SDK.
+4. Publisher backend gets a session token → `session`.
+5. Engine picks a gig, signs a `delivery_id` → `decisioning`.
+6. Video Poll shown; impression logged → `events`.
+7. User watches and answers → `events`.
+8. Server verifies the completion → `verification`. Fails → no credits, no charge.
+9. One ledger transaction: budget → user credits + publisher payable + Mobtale revenue.
+10. App shows the new balance → `credits`.
+11. User spends credits at the publisher's checkout.
+12. Publisher backend reserves then confirms → `redemption` + `ledger`.
+13. Reporting and monthly settlement → `reporting`, worker.
+
+## Money model
+
+Accounts (type, owner): `brand_cash` (may go negative), `campaign_budget`,
+`user_credits` (per publisher + user), `publisher_payable`, `redeemed_credits`,
+`mobtale_revenue`, `settlement`.
+
+Example, Rs 10 per verified engagement, Rs 4 user reward, publisher share 50%
+of the remainder:
+
+| Step | Entries (paise) |
+| --- | --- |
+| Fund | brand_cash −50000, campaign_budget +50000 |
+| Verified engagement | campaign_budget −1000, user_credits +400, publisher_payable +300, mobtale_revenue +300 |
+| Redeem | user_credits −400, redeemed_credits +400 |
+| Settle (monthly) | publisher_payable and redeemed_credits paid out to the publisher |
+
+Guarantees: entries sum to zero; one idempotency key moves money once;
+accounts lock in id order so concurrent posts cannot overdraw or deadlock;
+ledger rows are append-only; the worker checks integrity every hour.
+
+## Key decisions
+
+| Decision | Why |
+| --- | --- |
+| Modular monolith | One deployable, one transaction boundary, easy to split later |
+| Postgres as source of truth | Transactions and row locks for money; one place to audit |
+| WebView-first SDK | One UI for every platform, updates without SDK releases |
+| Server-side verification | The client is never trusted for billable events |
+| Partner-scoped credits | Simpler liability, privacy, no cross-app identity |
+| Contract-first API (OpenAPI) | SDK and backend can be built in parallel |

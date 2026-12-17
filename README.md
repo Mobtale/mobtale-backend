@@ -26,23 +26,9 @@ curl localhost:8080/readyz
 
 ## Layout
 
-```
-cmd/
-  api/            HTTP server entry point
-  worker/         background worker entry point
-internal/
-  ledger/         double-entry ledger (the ONLY writer of money tables)
-    posting/      pure money rules: validation, splits, reversals (no database)
-  platform/
-    config/       environment-based configuration
-    db/           Postgres pool + embedded SQL migrations
-    httpx/        JSON responses, error shape, request IDs, access logs
-scripts/          local database set-up
-```
-
-Planned modules, one folder each under `internal/`: `tenancy`, `session`,
-`campaigns`, `decisioning`, `events`, `verification`, `credits`, `redemption`,
-`webhooks`, `reporting`, `admin`.
+See `ARCHITECTURE.md` for the full layout and `CODEBUILDING.md` for the coding
+rules (one type or function per file; `models`, `posting`, `repository`,
+`services`, `handlers` layers per module; no hardcoded config).
 
 ## Ground rules
 
@@ -58,22 +44,22 @@ Planned modules, one folder each under `internal/`: `tenancy`, `session`,
 ## The ledger in one example
 
 ```go
-split, _ := posting.SplitEngagement(1000, 400, 5000) // Rs 10 CPVE: Rs 4 user, Rs 3 publisher, Rs 3 Mobtale
-entries, _ := posting.VerifiedEngagement(posting.EngagementAccounts{
+split, _ := posting.SplitEngagement(1000, 400, 5000) // Rs 10: Rs 4 user, Rs 3 publisher, Rs 3 Mobtale
+entries, _ := posting.VerifiedEngagement(models.EngagementAccounts{
     CampaignBudget: budgetID, UserCredits: userID,
     PublisherPayable: payableID, MobtaleRevenue: revenueID,
 }, split)
 
-res, err := l.Post(ctx, ledger.PostRequest{
+result, err := ledger.Post(ctx, models.PostRequest{
     Kind:           "engagement_verified",
     IdempotencyKey: "complete:eng_123",
     Entries:        entries,
 })
-// err == ledger.ErrInsufficientFunds → campaign budget is exhausted; nothing written
-// res.Replayed == true               → already posted earlier; nothing moved again
+// errors.Is(err, models.ErrInsufficientFunds) → budget exhausted; nothing written
+// result.Replayed                             → posted earlier; nothing moved again
 ```
 
-What the tests prove (`internal/ledger/ledger_test.go`):
+What the tests prove (`internal/ledger/services/*_test.go`):
 
 - The full flow from the design doc (fund → verified engagement → redemption) leaves every balance correct.
 - 50 concurrent debits against a balance of 100 succeed exactly 10 times and never go below zero.
@@ -84,16 +70,8 @@ What the tests prove (`internal/ledger/ledger_test.go`):
 
 ## Configuration
 
-All settings come from environment variables; see `.env.example`.
-
-| Variable | Default | Notes |
-| --- | --- | --- |
-| `MOBTALE_DATABASE_URL` | (required) | Postgres connection string |
-| `MOBTALE_HTTP_ADDR` | `:8080` | API listen address |
-| `MOBTALE_REDIS_URL` | `redis://localhost:6379/0` | Not used yet |
-| `MOBTALE_AUTO_MIGRATE` | `true` | Apply migrations on start-up |
-| `MOBTALE_ENV` | `dev` | `dev`, `staging`, `production` |
-| `MOBTALE_TEST_DATABASE_URL` | (unset) | Enables database tests; this database is wiped |
+Everything comes from environment variables with safe defaults; see
+`.env.example` for the full list. Only `MOBTALE_DATABASE_URL` is required.
 
 ## Working on this repo with Claude
 
