@@ -1,0 +1,1132 @@
+openapi: 3.0.3
+info:
+  title: Mobtale API
+  version: 0.1.0
+  description: |
+    Pilot contract between the Mobtale SDK, partner backends and the Mobtale
+    backend. The backend decides everything billable; the SDK only displays
+    and reports.
+
+    Callers and authentication:
+    - Partner backend: `Authorization: Bearer <partner API secret>`. The secret
+      never leaves the partner's server.
+    - SDK: `Authorization: Bearer <session token>` from `POST /v1/sdk/sessions`.
+      Every SDK request also sends `X-SDK-Version`, `X-Platform` and
+      `X-Device-Id`. The first SDK call binds the device to the session; later
+      calls from another device get `SESSION_EXPIRED`.
+
+    Conventions:
+    - JSON field names are camelCase.
+    - Credits are whole numbers of the partner's credit. `valuePaise` in the
+      partner config says what one credit is worth. Money is never a float.
+    - Every error uses the `Error` body with a stable `code`. Retry only when
+      `retryable` is true (429, 502, 503, 504 and network errors).
+    - Calls that move money are safe to retry: a retry returns the original
+      result and never moves money twice.
+
+    Webhooks to partner backends (`engagement.verified`, `credits.issued`,
+    `credits.redeemed`, `campaign.paused`, `sdk.deprecated`) use the
+    `WebhookEvent` body. Each is signed with HMAC-SHA256 over
+    `<X-Mobtale-Timestamp>.<raw body>` and sent in `X-Mobtale-Signature`.
+    Partners should reject stale timestamps and deduplicate on
+    `X-Mobtale-Event-Id`.
+servers:
+  - url: https://api.mobtale.com
+    description: Live
+  - url: https://api.dev.mobtale.com
+    description: Sandbox (test keys, test gigs, no production data)
+tags:
+  - name: sessions
+  - name: config
+  - name: gigs
+  - name: credits
+  - name: redemptions
+  - name: events
+  - name: health
+paths:
+  /healthz:
+    get:
+      tags: [health]
+      operationId: getLiveness
+      summary: Process is up
+      security: []
+      responses:
+        "200":
+          description: Alive
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /readyz:
+    get:
+      tags: [health]
+      operationId: getReadiness
+      summary: Process can serve traffic (database reachable)
+      security: []
+      responses:
+        "200":
+          description: Ready
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /v1/sdk/sessions:
+    post:
+      tags: [sessions]
+      operationId: createSdkSession
+      summary: Create a short-lived SDK session for one partner user
+      description: |
+        Called by the partner backend. The token is scoped to the partner,
+        the user and the environment (sandbox or live), and is held only in
+        the SDK's memory.
+      security:
+        - partnerSecret: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSdkSessionRequest"
+      responses:
+        "201":
+          description: Session created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SdkSession"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/partner/config:
+    get:
+      tags: [config]
+      operationId: getPartnerConfig
+      summary: Theme, credit, caps and SDK version floor for this partner
+      description: Edge-cached. The SDK caches it for `cacheTtlSeconds`.
+      security:
+        - sdkSession: []
+      parameters:
+        - $ref: "#/components/parameters/SdkVersion"
+        - $ref: "#/components/parameters/Platform"
+        - $ref: "#/components/parameters/DeviceId"
+      responses:
+        "200":
+          description: Partner config
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerConfig"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/ad-requests:
+    post:
+      tags: [gigs]
+      operationId: createAdRequest
+      summary: Eligible gigs for a placement and the session's user
+      description: |
+        Each gig carries a signed `deliveryId` bound to this user, partner and
+        placement. When there is nothing to show, `gigs` is empty and
+        `emptyReason` says why; this is not an error.
+      security:
+        - sdkSession: []
+      parameters:
+        - $ref: "#/components/parameters/SdkVersion"
+        - $ref: "#/components/parameters/Platform"
+        - $ref: "#/components/parameters/DeviceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdRequest"
+      responses:
+        "200":
+          description: Gigs to show, possibly none
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/engagement-sessions:
+    post:
+      tags: [gigs]
+      operationId: createEngagementSession
+      summary: Record that the user started a gig and get a start token
+      description: |
+        The server records the start time it uses for the duration check.
+        Starting the same delivery again returns the existing engagement with
+        200 instead of 201.
+      security:
+        - sdkSession: []
+      parameters:
+        - $ref: "#/components/parameters/SdkVersion"
+        - $ref: "#/components/parameters/Platform"
+        - $ref: "#/components/parameters/DeviceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateEngagementSessionRequest"
+      responses:
+        "200":
+          description: This delivery was already started; the original engagement
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EngagementSession"
+        "201":
+          description: Engagement started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EngagementSession"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/engagements/{engagementId}/complete:
+    post:
+      tags: [gigs]
+      operationId: completeEngagement
+      summary: Submit a completion; the server verifies it and issues credits
+      description: |
+        Credits are issued only if every server check passes. One engagement
+        pays at most once: a retry (for example from the offline queue)
+        returns the original result. A rejected completion returns
+        `FRAUD_DETECTED` with no reason; the reason is logged server-side
+        only. The start token stays valid for 24 hours so queued completions
+        are still accepted.
+      security:
+        - sdkSession: []
+      parameters:
+        - $ref: "#/components/parameters/EngagementId"
+        - $ref: "#/components/parameters/SdkVersion"
+        - $ref: "#/components/parameters/Platform"
+        - $ref: "#/components/parameters/DeviceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompleteEngagementRequest"
+      responses:
+        "200":
+          description: Completion verified and credits issued (or a replay of that result)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EngagementCompletion"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/credits/balance:
+    get:
+      tags: [credits]
+      operationId: getCreditBalance
+      summary: The user's credit balance with this partner
+      description: |
+        The SDK calls it with a session token. A partner backend calls it with
+        its secret and `partnerUserRef`. A user the partner has never sent
+        has a zero balance.
+      security:
+        - sdkSession: []
+        - partnerSecret: []
+      parameters:
+        - $ref: "#/components/parameters/PartnerUserRefQuery"
+        - $ref: "#/components/parameters/OptionalSdkVersion"
+      responses:
+        "200":
+          description: Balance
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditBalance"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/credits/transactions:
+    get:
+      tags: [credits]
+      operationId: listCreditTransactions
+      summary: Wallet history, newest first
+      security:
+        - sdkSession: []
+        - partnerSecret: []
+      parameters:
+        - $ref: "#/components/parameters/PartnerUserRefQuery"
+        - $ref: "#/components/parameters/OptionalSdkVersion"
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: cursor
+          in: query
+          description: "`nextCursor` from the previous page."
+          schema:
+            type: string
+      responses:
+        "200":
+          description: One page of history
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditTransactionPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/redemptions:
+    post:
+      tags: [redemptions]
+      operationId: createRedemption
+      summary: Reserve credits against a partner order
+      description: |
+        The partner's `orderRef` is the idempotency key: the same order with
+        the same amount returns the existing redemption with 200; the same
+        order with another amount returns `IDEMPOTENCY_CONFLICT`. Reserved
+        credits are released automatically at `expiresAt` unless confirmed.
+      security:
+        - partnerSecret: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRedemptionRequest"
+      responses:
+        "200":
+          description: This order was already reserved; the original redemption
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Redemption"
+        "201":
+          description: Credits reserved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Redemption"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/redemptions/{redemptionId}/confirm:
+    post:
+      tags: [redemptions]
+      operationId: confirmRedemption
+      summary: Spend the reserved credits (order placed)
+      description: Confirming a confirmed redemption returns it unchanged.
+      security:
+        - partnerSecret: []
+      parameters:
+        - $ref: "#/components/parameters/RedemptionId"
+      responses:
+        "200":
+          description: Redemption confirmed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Redemption"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/redemptions/{redemptionId}/cancel:
+    post:
+      tags: [redemptions]
+      operationId: cancelRedemption
+      summary: Release the reserved credits (order abandoned)
+      description: Cancelling a cancelled or expired redemption returns it unchanged.
+      security:
+        - partnerSecret: []
+      parameters:
+        - $ref: "#/components/parameters/RedemptionId"
+      responses:
+        "200":
+          description: Redemption cancelled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Redemption"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/events:batch:
+    post:
+      tags: [events]
+      operationId: ingestEventBatch
+      summary: Analytics events from the SDK, batched
+      description: |
+        Deduplicated on the session and `sequence`. Events are analytics only:
+        none of them is trusted for credits or billing.
+      security:
+        - sdkSession: []
+      parameters:
+        - $ref: "#/components/parameters/SdkVersion"
+        - $ref: "#/components/parameters/Platform"
+        - $ref: "#/components/parameters/DeviceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EventBatch"
+      responses:
+        "202":
+          description: Batch accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventBatchResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "426":
+          $ref: "#/components/responses/UpgradeRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+components:
+  securitySchemes:
+    partnerSecret:
+      type: http
+      scheme: bearer
+      description: Partner API secret. Server-to-server only.
+    sdkSession:
+      type: http
+      scheme: bearer
+      description: Session token from `POST /v1/sdk/sessions`, valid about 15 minutes.
+
+  parameters:
+    SdkVersion:
+      name: X-SDK-Version
+      in: header
+      required: true
+      schema:
+        type: string
+        example: 1.0.0
+    OptionalSdkVersion:
+      name: X-SDK-Version
+      in: header
+      description: Required when the caller is the SDK.
+      schema:
+        type: string
+    Platform:
+      name: X-Platform
+      in: header
+      required: true
+      schema:
+        $ref: "#/components/schemas/Platform"
+    DeviceId:
+      name: X-Device-Id
+      in: header
+      required: true
+      description: Hashed device fingerprint. Never raw hardware identifiers.
+      schema:
+        type: string
+        maxLength: 128
+    EngagementId:
+      name: engagementId
+      in: path
+      required: true
+      schema:
+        type: string
+    RedemptionId:
+      name: redemptionId
+      in: path
+      required: true
+      schema:
+        type: string
+    PartnerUserRefQuery:
+      name: partnerUserRef
+      in: query
+      description: Required for partner backend calls; ignored for SDK calls.
+      schema:
+        $ref: "#/components/schemas/PartnerUserRef"
+
+  responses:
+    BadRequest:
+      description: The request is malformed (`INVALID_REQUEST`)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Unauthorized:
+      description: Bad secret (`INVALID_API_SECRET`) or expired token (`SESSION_EXPIRED`)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotFound:
+      description: Unknown resource for this partner (`NOT_FOUND`)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Conflict:
+      description: |
+        The request clashes with current state, for example
+        `DAILY_CAP_REACHED`, `BUDGET_EXHAUSTED`, `INSUFFICIENT_CREDITS`,
+        `REDEMPTION_NOT_RESERVED` or `IDEMPOTENCY_CONFLICT`
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Unprocessable:
+      description: |
+        Verification failed: `DELIVERY_INVALID`, `START_TOKEN_INVALID` or
+        `FRAUD_DETECTED`. Never retried.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    UpgradeRequired:
+      description: The SDK is below `minSdkVersion` (`SDK_VERSION_UNSUPPORTED`)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    TooManyRequests:
+      description: Rate limited (`RATE_LIMITED`); retryable
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    InternalError:
+      description: Unexpected failure (`INTERNAL`)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    ServiceUnavailable:
+      description: Not ready (`NOT_READY`); retryable
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+
+  schemas:
+    Error:
+      type: object
+      required: [code, message, retryable]
+      properties:
+        code:
+          $ref: "#/components/schemas/ErrorCode"
+        message:
+          type: string
+          description: For developers. Never shown to users and never holds personal data.
+        requestId:
+          type: string
+        retryable:
+          type: boolean
+
+    ErrorCode:
+      type: string
+      enum:
+        - INVALID_REQUEST
+        - INVALID_API_SECRET
+        - SESSION_EXPIRED
+        - NOT_FOUND
+        - DELIVERY_INVALID
+        - START_TOKEN_INVALID
+        - FRAUD_DETECTED
+        - DAILY_CAP_REACHED
+        - BUDGET_EXHAUSTED
+        - INSUFFICIENT_CREDITS
+        - REDEMPTION_NOT_RESERVED
+        - IDEMPOTENCY_CONFLICT
+        - SDK_VERSION_UNSUPPORTED
+        - RATE_LIMITED
+        - INTERNAL
+        - NOT_READY
+
+    HealthStatus:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok, ready]
+
+    Platform:
+      type: string
+      enum: [android, ios, web]
+
+    Environment:
+      type: string
+      enum: [sandbox, live]
+
+    PartnerUserRef:
+      type: string
+      minLength: 1
+      maxLength: 128
+      description: The partner's opaque user reference. Never an email, phone or name.
+
+    CreateSdkSessionRequest:
+      type: object
+      required: [partnerUserRef]
+      properties:
+        partnerUserRef:
+          $ref: "#/components/schemas/PartnerUserRef"
+
+    SdkSession:
+      type: object
+      required: [sessionId, sessionToken, expiresAt, environment]
+      properties:
+        sessionId:
+          type: string
+        sessionToken:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        environment:
+          $ref: "#/components/schemas/Environment"
+
+    PartnerConfig:
+      type: object
+      required: [partnerId, environment, minSdkVersion, cacheTtlSeconds, credit, theme, caps, placements, blockedBrandIds]
+      properties:
+        partnerId:
+          type: string
+        environment:
+          $ref: "#/components/schemas/Environment"
+        minSdkVersion:
+          type: string
+          example: 1.0.0
+        cacheTtlSeconds:
+          type: integer
+          minimum: 0
+        credit:
+          $ref: "#/components/schemas/CreditDefinition"
+        theme:
+          $ref: "#/components/schemas/Theme"
+        caps:
+          $ref: "#/components/schemas/Caps"
+        placements:
+          type: array
+          items:
+            $ref: "#/components/schemas/Placement"
+        blockedBrandIds:
+          type: array
+          items:
+            type: string
+
+    CreditDefinition:
+      type: object
+      required: [name, valuePaise]
+      properties:
+        name:
+          type: string
+          example: Coins
+        iconUrl:
+          type: string
+          format: uri
+        valuePaise:
+          type: integer
+          format: int64
+          minimum: 1
+          description: What one credit is worth, in paise.
+
+    Theme:
+      type: object
+      required: [mode]
+      properties:
+        mode:
+          type: string
+          enum: [light, dark, system]
+        primaryColor:
+          type: string
+          pattern: "^#[0-9A-Fa-f]{6}$"
+        backgroundColor:
+          type: string
+          pattern: "^#[0-9A-Fa-f]{6}$"
+        textColor:
+          type: string
+          pattern: "^#[0-9A-Fa-f]{6}$"
+        fontFamily:
+          type: string
+        cornerRadiusPx:
+          type: integer
+          minimum: 0
+
+    Caps:
+      type: object
+      required: [dailyCompletions]
+      properties:
+        dailyCompletions:
+          type: integer
+          minimum: 0
+          description: Completions a user may earn from per day with this partner.
+
+    Placement:
+      type: object
+      required: [placementId, gigTypes]
+      properties:
+        placementId:
+          type: string
+        name:
+          type: string
+        gigTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/GigType"
+
+    GigType:
+      type: string
+      enum: [video_poll]
+
+    AdRequest:
+      type: object
+      required: [placementId]
+      properties:
+        placementId:
+          type: string
+        maxGigs:
+          type: integer
+          minimum: 1
+          maximum: 3
+          default: 3
+
+    AdResponse:
+      type: object
+      required: [gigs]
+      properties:
+        gigs:
+          type: array
+          maxItems: 3
+          items:
+            $ref: "#/components/schemas/Gig"
+        emptyReason:
+          type: string
+          enum: [NO_GIGS, DAILY_CAP_REACHED]
+          description: Set only when `gigs` is empty.
+        retryAt:
+          type: string
+          format: date-time
+          description: When asking again may return gigs (next check, or when the daily cap resets).
+
+    Gig:
+      type: object
+      required: [deliveryId, deliveryExpiresAt, gigType, brand, rewardCredits, creative, poll]
+      properties:
+        deliveryId:
+          type: string
+          description: Signed by the server; bound to this user, partner and placement.
+        deliveryExpiresAt:
+          type: string
+          format: date-time
+        gigType:
+          $ref: "#/components/schemas/GigType"
+        brand:
+          $ref: "#/components/schemas/Brand"
+        rewardCredits:
+          type: integer
+          format: int64
+          minimum: 1
+        estimatedDurationSeconds:
+          type: integer
+          minimum: 1
+        creative:
+          $ref: "#/components/schemas/VideoCreative"
+        poll:
+          $ref: "#/components/schemas/Poll"
+
+    Brand:
+      type: object
+      required: [brandId, name]
+      properties:
+        brandId:
+          type: string
+        name:
+          type: string
+        logoUrl:
+          type: string
+          format: uri
+
+    VideoCreative:
+      type: object
+      required: [durationMs, thumbnailUrl, renditions]
+      properties:
+        durationMs:
+          type: integer
+          minimum: 1
+        thumbnailUrl:
+          type: string
+          format: uri
+        renditions:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/VideoRendition"
+
+    VideoRendition:
+      type: object
+      required: [heightPx, url]
+      properties:
+        heightPx:
+          type: integer
+          example: 480
+        url:
+          type: string
+          format: uri
+
+    Poll:
+      type: object
+      required: [question, options]
+      properties:
+        question:
+          type: string
+        options:
+          type: array
+          minItems: 2
+          items:
+            $ref: "#/components/schemas/PollOption"
+        timeLimitSeconds:
+          type: integer
+          minimum: 1
+
+    PollOption:
+      type: object
+      required: [optionId, label]
+      properties:
+        optionId:
+          type: string
+        label:
+          type: string
+
+    CreateEngagementSessionRequest:
+      type: object
+      required: [deliveryId]
+      properties:
+        deliveryId:
+          type: string
+
+    EngagementSession:
+      type: object
+      required: [engagementId, startToken, startedAt, startTokenExpiresAt]
+      properties:
+        engagementId:
+          type: string
+        startToken:
+          type: string
+        startedAt:
+          type: string
+          format: date-time
+          description: Server time. The duration check uses this, not the client clock.
+        startTokenExpiresAt:
+          type: string
+          format: date-time
+
+    CompleteEngagementRequest:
+      type: object
+      required: [startToken, answerOptionId, idempotencyKey]
+      properties:
+        startToken:
+          type: string
+        answerOptionId:
+          type: string
+        idempotencyKey:
+          type: string
+          maxLength: 128
+          description: Generated once by the SDK and reused on every retry of this completion.
+        clientCompletedAt:
+          type: string
+          format: date-time
+          description: Informational only; never used for verification.
+
+    EngagementCompletion:
+      type: object
+      required: [engagementId, status, creditsEarned, balanceCredits]
+      properties:
+        engagementId:
+          type: string
+        status:
+          type: string
+          enum: [verified]
+        creditsEarned:
+          type: integer
+          format: int64
+        balanceCredits:
+          type: integer
+          format: int64
+          description: Spendable balance right after this completion.
+
+    CreditBalance:
+      type: object
+      required: [balanceCredits, reservedCredits, availableCredits, credit, asOf]
+      properties:
+        balanceCredits:
+          type: integer
+          format: int64
+          description: All credits held, including reserved ones.
+        reservedCredits:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Held by open redemptions.
+        availableCredits:
+          type: integer
+          format: int64
+          minimum: 0
+          description: balanceCredits minus reservedCredits.
+        credit:
+          $ref: "#/components/schemas/CreditDefinition"
+        asOf:
+          type: string
+          format: date-time
+
+    CreditTransactionPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CreditTransaction"
+        nextCursor:
+          type: string
+          description: Absent on the last page.
+
+    CreditTransaction:
+      type: object
+      required: [transactionId, type, amountCredits, createdAt]
+      properties:
+        transactionId:
+          type: string
+        type:
+          type: string
+          enum: [earned, redeemed, reversed, expired]
+        amountCredits:
+          type: integer
+          format: int64
+          description: Signed. Positive adds to the balance; negative takes from it.
+        brandName:
+          type: string
+          description: Set for earned credits.
+        orderRef:
+          type: string
+          description: Set for redeemed credits.
+        createdAt:
+          type: string
+          format: date-time
+
+    CreateRedemptionRequest:
+      type: object
+      required: [partnerUserRef, orderRef, amountCredits]
+      properties:
+        partnerUserRef:
+          $ref: "#/components/schemas/PartnerUserRef"
+        orderRef:
+          type: string
+          minLength: 1
+          maxLength: 128
+        amountCredits:
+          type: integer
+          format: int64
+          minimum: 1
+
+    Redemption:
+      type: object
+      required: [redemptionId, orderRef, status, amountCredits, amountPaise, createdAt, expiresAt]
+      properties:
+        redemptionId:
+          type: string
+        orderRef:
+          type: string
+        status:
+          type: string
+          enum: [reserved, confirmed, cancelled, expired]
+        amountCredits:
+          type: integer
+          format: int64
+        amountPaise:
+          type: integer
+          format: int64
+          description: amountCredits times the credit's valuePaise at reservation time.
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+          description: When an unconfirmed reservation is released.
+
+    EventBatch:
+      type: object
+      required: [events]
+      properties:
+        events:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/SdkEvent"
+
+    SdkEvent:
+      type: object
+      required: [eventId, sequence, name, occurredAt]
+      properties:
+        eventId:
+          type: string
+        sequence:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Monotonic per session.
+        name:
+          $ref: "#/components/schemas/SdkEventName"
+        occurredAt:
+          type: string
+          format: date-time
+        deliveryId:
+          type: string
+        engagementId:
+          type: string
+        properties:
+          type: object
+          additionalProperties: true
+          description: Event-specific fields such as progressPct or errorCode. No personal data.
+
+    SdkEventName:
+      type: string
+      enum:
+        - sdk_initialized
+        - sdk_init_failed
+        - gig_zone_opened
+        - gig_impression
+        - gig_opened
+        - gig_started
+        - gig_progress
+        - gig_abandoned
+        - gig_completed
+        - credits_redeemed
+        - error_occurred
+
+    EventBatchResult:
+      type: object
+      required: [accepted, duplicates]
+      properties:
+        accepted:
+          type: integer
+          minimum: 0
+        duplicates:
+          type: integer
+          minimum: 0
+
+    WebhookEvent:
+      type: object
+      description: |
+        Body of every webhook sent to a partner backend. Headers:
+        `X-Mobtale-Event-Id`, `X-Mobtale-Timestamp` (Unix seconds) and
+        `X-Mobtale-Signature` (hex HMAC-SHA256).
+      required: [eventId, type, createdAt, data]
+      properties:
+        eventId:
+          type: string
+        type:
+          type: string
+          enum: [engagement.verified, credits.issued, credits.redeemed, campaign.paused, sdk.deprecated]
+        createdAt:
+          type: string
+          format: date-time
+        data:
+          type: object
+          additionalProperties: true
