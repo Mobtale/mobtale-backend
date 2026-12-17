@@ -1,0 +1,36 @@
+# Local development stack: Postgres, Redis and S3-compatible storage.
+# Start it with `make db-up`; run the API with `make run` on your machine.
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: mobtale
+      POSTGRES_PASSWORD: mobtale
+      POSTGRES_DB: mobtale
+    ports: ["5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./scripts/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mobtale"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7
+    ports: ["6379:6379"]
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: mobtale
+      MINIO_ROOT_PASSWORD: mobtale-secret
+    ports: ["9000:9000", "9001:9001"]
+    volumes:
+      - miniodata:/data
+
+volumes:
+  pgdata:
+  miniodata:

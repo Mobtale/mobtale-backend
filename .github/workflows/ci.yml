@@ -1,0 +1,44 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: mobtale
+          POSTGRES_PASSWORD: mobtale
+          POSTGRES_DB: mobtale_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U mobtale"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      MOBTALE_TEST_DATABASE_URL: postgres://mobtale:mobtale@localhost:5432/mobtale_test?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+      # go.sum is created here if it is missing, verified against the Go
+      # checksum database. Commit the go.sum that `go mod tidy` produces locally.
+      - name: Modules
+        run: go mod tidy
+      - name: Vet
+        run: go vet ./...
+      - name: Format
+        run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+      - name: Test
+        run: go test -race -count=1 ./...
+      - name: Build
+        run: |
+          go build ./cmd/api
+          go build ./cmd/worker
