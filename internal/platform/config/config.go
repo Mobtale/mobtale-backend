@@ -13,6 +13,7 @@ type Config struct {
 	SDK          SDK
 	Credits      Credits
 	Verification Verification
+	Redemption   Redemption
 	Campaigns    Campaigns
 	Decisioning  Decisioning
 	Events       Events

@@ -11,6 +11,7 @@ import (
 	eventhandlers "github.com/Mobtale/mobtale-backend/internal/events/handlers"
 	"github.com/Mobtale/mobtale-backend/internal/handlers"
 	"github.com/Mobtale/mobtale-backend/internal/platform/httpx"
+	redemptionhandlers "github.com/Mobtale/mobtale-backend/internal/redemption/handlers"
 	sessionhandlers "github.com/Mobtale/mobtale-backend/internal/session/handlers"
 	tenancyhandlers "github.com/Mobtale/mobtale-backend/internal/tenancy/handlers"
 	verificationhandlers "github.com/Mobtale/mobtale-backend/internal/verification/handlers"
@@ -42,6 +43,10 @@ func Build(log *slog.Logger, deps Dependencies) http.Handler {
 	wallets := credithandlers.NewWallets(deps.Credits, log, walletUserFrom)
 	mux.Handle("GET /v1/credits/balance", walletAuth(sessions, partner, http.HandlerFunc(wallets.Balance)))
 	mux.Handle("GET /v1/credits/transactions", walletAuth(sessions, partner, http.HandlerFunc(wallets.Transactions)))
+	redemptions := redemptionhandlers.NewRedemptions(deps.Redemptions, log, deps.MaxBodyBytes, redemptionCallerFrom)
+	mux.Handle("POST /v1/redemptions", partner.RequireSecret(http.HandlerFunc(redemptions.Create)))
+	mux.Handle("POST /v1/redemptions/{redemptionId}/confirm", partner.RequireSecret(http.HandlerFunc(redemptions.Confirm)))
+	mux.Handle("POST /v1/redemptions/{redemptionId}/cancel", partner.RequireSecret(http.HandlerFunc(redemptions.Cancel)))
 	eventBatches := eventhandlers.NewBatches(deps.Events, log, deps.MaxBodyBytes, eventsRequesterFrom)
 	mux.Handle("POST /v1/events:batch", sdkOnly(deps.MinSDKVersion, sessions, http.HandlerFunc(eventBatches.Create)))
 

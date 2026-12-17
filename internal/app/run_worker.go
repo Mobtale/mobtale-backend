@@ -49,7 +49,8 @@ func RunWorker() int {
 	campaigns := newCampaigns(pool, tenancy, cfg)
 	decisioning := newDecisioningService(pool, tenancy, campaigns, cfg)
 	events := NewEvents(pool, nil, nil, cfg)
-	wg.Add(6)
+	_, redemptions := NewWallet(pool, sessions, cfg)
+	wg.Add(7)
 	go func() {
 		defer wg.Done()
 		jobs.RunLedgerIntegrityCheck(ctx, log, ledgerservices.NewLedger(pool), cfg.Worker.LedgerIntegrityInterval)
@@ -73,6 +74,10 @@ func RunWorker() int {
 	go func() {
 		defer wg.Done()
 		jobs.RunEventRollup(ctx, log, events, cfg.Worker.EventRollupInterval, cfg.Worker.EventRollupLookback)
+	}()
+	go func() {
+		defer wg.Done()
+		jobs.RunRedemptionExpiry(ctx, log, redemptions, cfg.Worker.RedemptionExpiryInterval, cfg.Worker.RedemptionExpiryBatch)
 	}()
 	wg.Wait()
 	log.Info("worker stopped")

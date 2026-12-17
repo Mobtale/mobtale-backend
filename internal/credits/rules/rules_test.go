@@ -81,3 +81,9 @@ func TestTransactionOf(t *testing.T) {
 		t.Fatal("fund_campaign should be left out")
 	}
 }
+
+func TestRedemptionKeyIsPerRedemption(t *testing.T) {
+	if rules.RedemptionKey("rdm_1") != "redemption:rdm_1" || rules.RedemptionKey("rdm_1") == rules.RedemptionKey("rdm_2") {
+		t.Fatal("redemption keys must be stable and distinct")
+	}
+}

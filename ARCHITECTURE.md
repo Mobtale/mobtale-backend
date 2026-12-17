@@ -63,7 +63,7 @@ internal/ledger/
 | `events` | Batched SDK analytics events, dedupe by session + sequence, linked to signed deliveries, per-session rate limit, retention cleanup, daily summaries rolled up by the worker and served to admins | Done |
 | `verification` | Engagement start with a signed start token, completion checks (token, poll answer, minimum watch time, same device, daily caps), one payout per engagement, rejection reasons kept server-side | Done |
 | `credits` | Partner-scoped balances and history (session or partner secret), pays verified engagements through the ledger; sandbox paid from a sandbox account; expiry and reversals next | Done (balances, history) |
-| `redemption` | Reserve → confirm / cancel | Next |
+| `redemption` | Reserve credits against a partner order (orderRef is the idempotency key), confirm through the ledger or cancel; reservations expire on their own and the worker marks them | Done |
 | `webhooks` | Signed outbox to partner backends | Planned |
 | `reporting` | Dashboard numbers from rollups (event summaries already exist in `events`) | Planned |
 | `admin` | Approvals, emergency stop, audit | Planned |

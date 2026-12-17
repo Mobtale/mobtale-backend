@@ -10,6 +10,7 @@ import (
 	decisioningservices "github.com/Mobtale/mobtale-backend/internal/decisioning/services"
 	eventservices "github.com/Mobtale/mobtale-backend/internal/events/services"
 	"github.com/Mobtale/mobtale-backend/internal/platform/sdkclient"
+	redemptionservices "github.com/Mobtale/mobtale-backend/internal/redemption/services"
 	sessionservices "github.com/Mobtale/mobtale-backend/internal/session/services"
 	tenancyservices "github.com/Mobtale/mobtale-backend/internal/tenancy/services"
 	verificationservices "github.com/Mobtale/mobtale-backend/internal/verification/services"
@@ -28,6 +29,7 @@ type Dependencies struct {
 	// Verification is nil with decisioning; engagements are then off too.
 	Verification  *verificationservices.Verification
 	Credits       *creditservices.Credits
+	Redemptions   *redemptionservices.Redemptions
 	Events        *eventservices.Events
 	MinSDKVersion sdkclient.Version
 }

@@ -8,4 +8,6 @@ var (
 	// ErrBudgetExhausted means the campaign's budget can no longer pay this
 	// engagement, for example because the campaign ended and was refunded.
 	ErrBudgetExhausted = errors.New("credits: the campaign's budget cannot pay this engagement")
+	// ErrInsufficientCredits means the wallet holds less than a spend asks.
+	ErrInsufficientCredits = errors.New("credits: the wallet holds fewer credits than this spend")
 )
