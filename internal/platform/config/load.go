@@ -13,6 +13,8 @@ const (
 	fullBasisPoints   = 10_000
 	// minSigningKeyLength keeps an HMAC-SHA256 key at 256 bits or more.
 	minSigningKeyLength = 32
+	// maxEventsInContract is the most events api/openapi.yaml lets one batch carry.
+	maxEventsInContract = 100
 )
 
 var (
@@ -21,6 +23,8 @@ var (
 	ErrDecisionMaxGigsRange    = errors.New("config: MOBTALE_DECISION_MAX_GIGS must be 1 to 3")
 	ErrPacingSlackRange        = errors.New("config: MOBTALE_PACING_SLACK_BASIS_POINTS must be 0 to 10000")
 	ErrSigningKeyTooShort      = errors.New("config: MOBTALE_DELIVERY_SIGNING_KEY must be at least 32 characters when set")
+	ErrEventBatchMaxRange      = errors.New("config: MOBTALE_EVENT_BATCH_MAX must be 1 to 100")
+	ErrEventLimitBelowBatch    = errors.New("config: MOBTALE_EVENTS_PER_SESSION_LIMIT must not be below MOBTALE_EVENT_BATCH_MAX")
 )
 
 // Load reads .env (or the file named by MOBTALE_ENV_FILE), then the
@@ -87,6 +91,14 @@ func Load() (Config, error) {
 			RateWindow:                     r.duration("MOBTALE_AD_REQUEST_RATE_WINDOW", time.Minute),
 			RequestLimit:                   r.int("MOBTALE_AD_REQUEST_PER_USER_LIMIT", 30),
 		},
+		Events: Events{
+			MaxBatchEvents:          r.int("MOBTALE_EVENT_BATCH_MAX", 100),
+			MaxPropertiesBytes:      r.int("MOBTALE_EVENT_PROPERTIES_MAX_BYTES", 2048),
+			MaxPropertyKeys:         r.int("MOBTALE_EVENT_PROPERTIES_MAX_KEYS", 20),
+			MaxPropertyStringLength: r.int("MOBTALE_EVENT_PROPERTY_STRING_MAX_LENGTH", 256),
+			RateWindow:              r.duration("MOBTALE_EVENT_RATE_WINDOW", time.Minute),
+			SessionLimit:            r.int("MOBTALE_EVENTS_PER_SESSION_LIMIT", 600),
+		},
 		Worker: Worker{
 			LedgerIntegrityInterval: r.duration("MOBTALE_LEDGER_INTEGRITY_INTERVAL", time.Hour),
 			SessionCleanupInterval:  r.duration("MOBTALE_SDK_SESSION_CLEANUP_INTERVAL", time.Hour),
@@ -97,6 +109,9 @@ func Load() (Config, error) {
 			DecisionCleanupInterval: r.duration("MOBTALE_DECISION_LOG_CLEANUP_INTERVAL", time.Hour),
 			DecisionRetention:       r.duration("MOBTALE_DECISION_LOG_RETENTION", 90*24*time.Hour),
 			DecisionCleanupBatch:    r.int("MOBTALE_DECISION_LOG_CLEANUP_BATCH", 1000),
+			EventCleanupInterval:    r.duration("MOBTALE_EVENT_CLEANUP_INTERVAL", time.Hour),
+			EventRetention:          r.duration("MOBTALE_EVENT_RETENTION", 90*24*time.Hour),
+			EventCleanupBatch:       r.int("MOBTALE_EVENT_CLEANUP_BATCH", 5000),
 		},
 	}
 	if cfg.Admin.PageSizeDefault > cfg.Admin.PageSizeMax {
@@ -110,6 +125,12 @@ func Load() (Config, error) {
 	}
 	if key := cfg.Decisioning.SigningKey; key != "" && len(key) < minSigningKeyLength {
 		r.errs = append(r.errs, ErrSigningKeyTooShort)
+	}
+	if cfg.Events.MaxBatchEvents < 1 || cfg.Events.MaxBatchEvents > maxEventsInContract {
+		r.errs = append(r.errs, ErrEventBatchMaxRange)
+	}
+	if cfg.Events.SessionLimit < cfg.Events.MaxBatchEvents {
+		r.errs = append(r.errs, ErrEventLimitBelowBatch)
 	}
 	if cfg.Database.URL == "" {
 		r.errs = append(r.errs, ErrMissingDatabaseURL)

@@ -1,0 +1,15 @@
+package models
+
+import "time"
+
+type Settings struct {
+	MaxBatchEvents int
+	// MaxPropertiesBytes caps one event's properties once encoded as JSON.
+	MaxPropertiesBytes int
+	MaxPropertyKeys    int
+	// MaxPropertyStringLength caps each string value, counted in characters.
+	MaxPropertyStringLength int
+	// One session may send at most SessionLimit events in any RateWindow.
+	RateWindow   time.Duration
+	SessionLimit int
+}

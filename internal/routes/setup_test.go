@@ -91,6 +91,19 @@ func newTestServerWithOptions(t *testing.T, adminToken string, sessionSettings s
 		PageSizeDefault:  testPageSizeDefault,
 		PageSizeMax:      testPageSizeMax,
 	})
+	decisioning := app.NewDecisioning(pool, tenancy, campaigns, config.Config{
+		Campaigns: config.Campaigns{DayLocation: time.UTC},
+		Decisioning: config.Decisioning{
+			MaxGigs:                        3,
+			DeliveryTTL:                    30 * time.Minute,
+			EmptyRetryAfter:                30 * time.Minute,
+			SigningKey:                     signingKey,
+			UserDailyCompletionCap:         10,
+			UserCampaignDailyCompletionCap: 1,
+			RateWindow:                     time.Minute,
+			RequestLimit:                   testAdRequestLimit,
+		},
+	})
 	handler := routes.Build(slog.New(slog.NewTextHandler(io.Discard, nil)), routes.Dependencies{
 		Pool:             pool,
 		ReadinessTimeout: time.Second,
@@ -99,25 +112,20 @@ func newTestServerWithOptions(t *testing.T, adminToken string, sessionSettings s
 		Tenancy:          tenancy,
 		Sessions:         sessionservices.NewSessions(pool, sessionSettings),
 		Campaigns:        campaigns,
-		Decisioning: app.NewDecisioning(pool, tenancy, campaigns, config.Config{
-			Campaigns: config.Campaigns{DayLocation: time.UTC},
-			Decisioning: config.Decisioning{
-				MaxGigs:                        3,
-				DeliveryTTL:                    30 * time.Minute,
-				EmptyRetryAfter:                30 * time.Minute,
-				SigningKey:                     signingKey,
-				UserDailyCompletionCap:         10,
-				UserCampaignDailyCompletionCap: 1,
-				RateWindow:                     time.Minute,
-				RequestLimit:                   testAdRequestLimit,
-			},
-		}),
+		Decisioning:      decisioning,
+		Events: app.NewEvents(pool, decisioning, config.Config{Events: config.Events{
+			MaxBatchEvents: 100, MaxPropertiesBytes: 2048, MaxPropertyKeys: 20, MaxPropertyStringLength: 256,
+			RateWindow: time.Minute, SessionLimit: testEventLimit,
+		}}),
 	})
 	return &testServer{t: t, handler: handler, router: contractRouter(t)}
 }
 
 // testAdRequestLimit is how many ad requests one user may make a minute.
 const testAdRequestLimit = 3
+
+// testEventLimit is how many events one SDK session may send a minute.
+const testEventLimit = 5
 
 func contractRouter(t *testing.T) routers.Router {
 	t.Helper()

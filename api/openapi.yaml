@@ -477,8 +477,25 @@ paths:
       operationId: ingestEventBatch
       summary: Analytics events from the SDK, batched
       description: |
-        Deduplicated on the session and `sequence`. Events are analytics only:
-        none of them is trusted for credits or billing.
+        Events are analytics only: none of them is trusted for credits or
+        billing, which verification decides on the server.
+
+        Deduplicated on the session and `sequence`: an event whose sequence
+        this session already sent, in this batch or an earlier one, is
+        counted in `duplicates` and not stored again, so a batch whose reply
+        was lost can be resent as is. The first event sent with a sequence is
+        the one kept.
+
+        The batch is all or nothing. One invalid event refuses the whole batch
+        with 400, and the message names it, as in `events[2]: name is not a
+        known event`. Nothing is stored, so fix it and resend.
+
+        A `deliveryId` links the event to its gig only when this server signed
+        it for this session's user, expired or not. Any other `deliveryId`
+        keeps the event without the link.
+
+        Each session may send a limited number of events a minute; past it the
+        batch gets 429 `RATE_LIMITED` with `Retry-After`, and nothing is stored.
       security:
         - sdkSession: []
       parameters:
@@ -1986,11 +2003,14 @@ components:
       properties:
         eventId:
           type: string
+          minLength: 1
+          maxLength: 64
+          description: The SDK's own id for the event, kept for debugging. Deduplication uses `sequence`.
         sequence:
           type: integer
           format: int64
           minimum: 0
-          description: Monotonic per session.
+          description: Monotonic per session. Unique per session; a repeat is a duplicate.
         name:
           $ref: "#/components/schemas/SdkEventName"
         occurredAt:
@@ -1998,12 +2018,20 @@ components:
           format: date-time
         deliveryId:
           type: string
+          maxLength: 256
+          description: The `deliveryId` from the ad response this event is about, if any.
         engagementId:
           type: string
+          maxLength: 64
+          description: Stored as sent; not checked.
         properties:
           type: object
           additionalProperties: true
-          description: Event-specific fields such as progressPct or errorCode. No personal data.
+          description: |
+            Event-specific fields such as progressPct or errorCode. A flat object
+            of strings, numbers, booleans and nulls only, within the server's
+            limits on keys, string length and size (by default 20 keys, 256
+            characters and 2048 bytes). No personal data.
 
     SdkEventName:
       type: string

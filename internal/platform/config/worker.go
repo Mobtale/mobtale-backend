@@ -12,4 +12,7 @@ type Worker struct {
 	DecisionCleanupInterval time.Duration
 	DecisionRetention       time.Duration
 	DecisionCleanupBatch    int
+	EventCleanupInterval    time.Duration
+	EventRetention          time.Duration
+	EventCleanupBatch       int
 }

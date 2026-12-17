@@ -7,6 +7,7 @@ import (
 	campaignhandlers "github.com/Mobtale/mobtale-backend/internal/campaigns/handlers"
 	campaignmodels "github.com/Mobtale/mobtale-backend/internal/campaigns/models"
 	decisioninghandlers "github.com/Mobtale/mobtale-backend/internal/decisioning/handlers"
+	eventhandlers "github.com/Mobtale/mobtale-backend/internal/events/handlers"
 	"github.com/Mobtale/mobtale-backend/internal/handlers"
 	"github.com/Mobtale/mobtale-backend/internal/platform/httpx"
 	sessionhandlers "github.com/Mobtale/mobtale-backend/internal/session/handlers"
@@ -30,6 +31,9 @@ func Build(log *slog.Logger, deps Dependencies) http.Handler {
 		adRequests := decisioninghandlers.NewAdRequests(deps.Decisioning, log, deps.MaxBodyBytes, decisioningRequesterFrom)
 		mux.Handle("POST /v1/ad-requests", sdkOnly(deps.MinSDKVersion, sessions, http.HandlerFunc(adRequests.Create)))
 	}
+
+	eventBatches := eventhandlers.NewBatches(deps.Events, log, deps.MaxBodyBytes, eventsRequesterFrom)
+	mux.Handle("POST /v1/events:batch", sdkOnly(deps.MinSDKVersion, sessions, http.HandlerFunc(eventBatches.Create)))
 
 	if deps.AdminToken != "" {
 		admin := tenancyhandlers.NewAdmin(deps.Tenancy, log, deps.MaxBodyBytes)
