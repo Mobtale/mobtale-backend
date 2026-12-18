@@ -14,13 +14,14 @@ func NewWebhooks(pool *pgxpool.Pool, cfg config.Config) *webhookservices.Webhook
 	if w.SigningKey == "" {
 		return nil
 	}
-	return webhookservices.NewWebhooks(pool, webhookservices.NewHTTPSender(), webhookmodels.Settings{
-		SigningKey:        w.SigningKey,
-		Timeout:           w.Timeout,
-		MaxAttempts:       w.MaxAttempts,
-		RetryBase:         w.RetryBase,
-		RetryMax:          w.RetryMax,
-		Lease:             w.Lease,
-		AllowInsecureURLs: w.AllowInsecureURLs,
+	return webhookservices.NewWebhooks(pool, webhookservices.NewHTTPSender(w.AllowPrivateAddresses), webhookmodels.Settings{
+		SigningKey:            w.SigningKey,
+		Timeout:               w.Timeout,
+		MaxAttempts:           w.MaxAttempts,
+		RetryBase:             w.RetryBase,
+		RetryMax:              w.RetryMax,
+		Lease:                 w.Lease,
+		AllowInsecureURLs:     w.AllowInsecureURLs,
+		AllowPrivateAddresses: w.AllowPrivateAddresses,
 	})
 }

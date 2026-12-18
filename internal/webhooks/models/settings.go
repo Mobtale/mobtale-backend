@@ -18,4 +18,8 @@ type Settings struct {
 	Lease time.Duration
 	// AllowInsecureURLs lets endpoints use http://, for local development only.
 	AllowInsecureURLs bool
+	// AllowPrivateAddresses lets endpoints be localhost or a private network
+	// address, for local development only. Without it an endpoint must be
+	// public, so no one can point webhooks at Mobtale's own network.
+	AllowPrivateAddresses bool
 }

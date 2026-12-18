@@ -72,7 +72,7 @@ func newFixture(t *testing.T) fixture {
 	credential := must(tenancy.IssueAPICredential(ctx, application.ID, tenancymodels.EnvironmentLive))(t)
 
 	ledger := ledgerservices.NewLedger(pool)
-	campaigns := campaignservices.NewCampaigns(pool, ledger, tenancy, campaignmodels.Settings{
+	campaigns := campaignservices.NewCampaigns(pool, ledger, tenancy, nil, campaignmodels.Settings{
 		CreditValuePaise: 100, DayLocation: time.UTC, PageSizeDefault: 20, PageSizeMax: 100,
 	})
 	sessions := sessionservices.NewSessions(pool, sessionmodels.Settings{TTL: time.Hour, RateWindow: time.Minute, PerAppLimit: 1000, PerUserLimit: 1000})

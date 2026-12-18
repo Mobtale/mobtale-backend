@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"net/netip"
 	"strings"
 	"testing"
 	"time"
@@ -80,18 +81,61 @@ func TestRetryAtDoublesUpToTheMax(t *testing.T) {
 }
 
 func TestValidateEndpointURL(t *testing.T) {
-	for _, ok := range []string{"https://partner.example.com/hooks/mobtale", "https://10.0.0.1:8443/x?y=1"} {
-		if err := rules.ValidateEndpointURL(ok, false); err != nil {
+	for _, ok := range []string{"https://partner.example.com/hooks/mobtale", "https://93.184.216.34:8443/x?y=1", "https://[2606:4700::1111]/x"} {
+		if err := rules.ValidateEndpointURL(ok, false, false); err != nil {
 			t.Fatalf("%s: %v", ok, err)
 		}
 	}
 	for _, bad := range []string{"", "http://partner.example.com", "ftp://x", "https://", "https://user:pw@partner.example.com", "https://x#frag", "/relative", "https://" + strings.Repeat("a", 2048)} {
-		if err := rules.ValidateEndpointURL(bad, false); !errors.Is(err, models.ErrInvalidURL) {
+		if err := rules.ValidateEndpointURL(bad, false, false); !errors.Is(err, models.ErrInvalidURL) {
 			t.Fatalf("%q: %v, want ErrInvalidURL", bad, err)
 		}
 	}
-	if err := rules.ValidateEndpointURL("http://localhost:9000/hook", true); err != nil {
-		t.Fatalf("http with insecure allowed: %v", err)
+	for _, private := range []string{
+		"https://localhost/hook", "https://api.localhost/hook", "https://127.0.0.1/hook", "https://10.0.0.1:8443/x",
+		"https://172.16.0.1/x", "https://192.168.1.1/x", "https://169.254.169.254/latest", "https://100.64.0.1/x",
+		"https://[::1]/x", "https://[fd00::1]/x", "https://[::ffff:10.0.0.1]/x", "https://0.0.0.0/x",
+		"https://metadata.google.internal/x", "https://printer.local/x", "https://intranet/x",
+	} {
+		if err := rules.ValidateEndpointURL(private, false, false); !errors.Is(err, models.ErrPrivateURL) {
+			t.Fatalf("%q: %v, want ErrPrivateURL", private, err)
+		}
+	}
+	if err := rules.ValidateEndpointURL("http://localhost:9000/hook", true, true); err != nil {
+		t.Fatalf("http to localhost with both allowed: %v", err)
+	}
+	if err := rules.ValidateEndpointURL("http://localhost:9000/hook", true, false); !errors.Is(err, models.ErrPrivateURL) {
+		t.Fatalf("http to localhost with only http allowed: %v", err)
+	}
+}
+
+func TestIsPublicAddress(t *testing.T) {
+	for _, raw := range []string{"93.184.216.34", "8.8.8.8", "2606:4700::1111"} {
+		if !rules.IsPublicAddress(netip.MustParseAddr(raw)) {
+			t.Errorf("%s: want public", raw)
+		}
+	}
+	for _, raw := range []string{
+		"127.0.0.1", "10.1.1.1", "172.31.255.255", "192.168.0.1", "169.254.169.254", "100.100.100.200", "0.0.0.0",
+		"224.0.0.1", "255.255.255.255", "198.18.0.1", "192.0.2.1", "::1", "::", "fe80::1", "fd12::1", "ff02::1",
+		"::ffff:127.0.0.1", "64:ff9b::a00:1", "2001:db8::1",
+	} {
+		if rules.IsPublicAddress(netip.MustParseAddr(raw)) {
+			t.Errorf("%s: want not public", raw)
+		}
+	}
+}
+
+func TestIsLocalHostName(t *testing.T) {
+	for _, host := range []string{"localhost", "LOCALHOST.", "a.localhost", "metadata.google.internal", "nas.local", "router.lan", "box.home.arpa"} {
+		if !rules.IsLocalHostName(host) {
+			t.Errorf("%s: want local", host)
+		}
+	}
+	for _, host := range []string{"partner.example.com", "localhost.example.com", "internal.example.com"} {
+		if rules.IsLocalHostName(host) {
+			t.Errorf("%s: want not local", host)
+		}
 	}
 }
 

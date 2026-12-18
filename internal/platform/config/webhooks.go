@@ -18,4 +18,7 @@ type Webhooks struct {
 	Lease time.Duration
 	// AllowInsecureURLs accepts http:// endpoints, for local development only.
 	AllowInsecureURLs bool
+	// AllowPrivateAddresses accepts endpoints on localhost or a private
+	// network, for local development only.
+	AllowPrivateAddresses bool
 }

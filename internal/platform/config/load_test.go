@@ -17,7 +17,8 @@ func TestLoadReadsEnvFile(t *testing.T) {
 		"MOBTALE_PARTNER_CONFIG_CACHE_TTL", "MOBTALE_THEME_MODE", "MOBTALE_THEME_PRIMARY_COLOR", "MOBTALE_THEME_BACKGROUND_COLOR",
 		"MOBTALE_THEME_TEXT_COLOR", "MOBTALE_THEME_FONT_FAMILY", "MOBTALE_THEME_CORNER_RADIUS_PX",
 		"MOBTALE_WEBHOOK_SIGNING_KEY", "MOBTALE_WEBHOOK_TIMEOUT", "MOBTALE_WEBHOOK_MAX_ATTEMPTS", "MOBTALE_WEBHOOK_RETRY_BASE", "MOBTALE_WEBHOOK_RETRY_MAX",
-		"MOBTALE_WEBHOOK_LEASE", "MOBTALE_WEBHOOK_ALLOW_INSECURE_URLS", "MOBTALE_WEBHOOK_DELIVERY_INTERVAL", "MOBTALE_WEBHOOK_DELIVERY_BATCH")
+		"MOBTALE_WEBHOOK_LEASE", "MOBTALE_WEBHOOK_ALLOW_INSECURE_URLS", "MOBTALE_WEBHOOK_DELIVERY_INTERVAL", "MOBTALE_WEBHOOK_DELIVERY_BATCH",
+		"MOBTALE_WEBHOOK_ALLOW_PRIVATE_ADDRESSES", "MOBTALE_SDK_DEPRECATED_BELOW")
 	t.Setenv("MOBTALE_ENV_FILE", writeEnvFile(t, "MOBTALE_DATABASE_URL=postgres://from-file\nMOBTALE_HTTP_READ_TIMEOUT=30s\nMOBTALE_ADMIN_TOKEN=file-token\n"))
 
 	cfg, err := Load()
@@ -32,6 +33,9 @@ func TestLoadReadsEnvFile(t *testing.T) {
 	}
 	if cfg.SDK.MinVersion.Major != 1 || cfg.SDK.MinVersion.Minor != 0 || cfg.SDK.MinVersion.Patch != 0 {
 		t.Fatalf("SDK.MinVersion = %+v, want 1.0.0", cfg.SDK.MinVersion)
+	}
+	if cfg.SDK.DeprecatedBelow != nil {
+		t.Fatalf("SDK.DeprecatedBelow = %+v, want none", cfg.SDK.DeprecatedBelow)
 	}
 	if c := cfg.Credits; c.ValuePaise != 100 || c.Name != "Credits" || c.IconURL != "" || c.PublisherShareBasisPoints != 5000 || c.HistoryPageSizeDefault != 20 || c.HistoryPageSizeMax != 100 {
 		t.Fatalf("Credits = %+v, want 1 credit = Rs 1 named Credits, a 50%% publisher share and pages of 20 up to 100", c)
@@ -74,7 +78,7 @@ func TestLoadReadsEnvFile(t *testing.T) {
 	if p := cfg.PartnerConfig; p.CacheTTL != 5*time.Minute || p.Theme.Mode != "system" || p.Theme.PrimaryColor != "" || p.Theme.FontFamily != "" || p.Theme.CornerRadiusPx != nil {
 		t.Fatalf("PartnerConfig = %+v, want a 5m cache and the SDK's own theme in system mode", p)
 	}
-	if wh := cfg.Webhooks; wh.SigningKey != "" || wh.Timeout != 10*time.Second || wh.MaxAttempts != 12 || wh.RetryBase != 30*time.Second || wh.RetryMax != 6*time.Hour || wh.Lease != time.Minute || wh.AllowInsecureURLs {
+	if wh := cfg.Webhooks; wh.SigningKey != "" || wh.Timeout != 10*time.Second || wh.MaxAttempts != 12 || wh.RetryBase != 30*time.Second || wh.RetryMax != 6*time.Hour || wh.Lease != time.Minute || wh.AllowInsecureURLs || wh.AllowPrivateAddresses {
 		t.Fatalf("Webhooks = %+v, want off, 10s timeout, 12 attempts from 30s up to 6h, 1m lease, https only", wh)
 	}
 	if w.WebhookDeliveryInterval != 5*time.Second || w.WebhookDeliveryBatch != 50 {
@@ -236,5 +240,28 @@ func TestLoadRejectsBadWebhookSettings(t *testing.T) {
 	_, err := Load()
 	if !errors.Is(err, ErrWebhookKeyTooShort) || !errors.Is(err, ErrWebhookLease) || !errors.Is(err, ErrWebhookRetryWaits) {
 		t.Fatalf("got %v, want the key, lease and retry waits rejected", err)
+	}
+}
+
+func TestLoadReadsTheDeprecatedSDKVersion(t *testing.T) {
+	t.Setenv("MOBTALE_ENV_FILE", writeEnvFile(t, ""))
+	t.Setenv("MOBTALE_DATABASE_URL", "postgres://x")
+	t.Setenv("MOBTALE_SDK_MIN_VERSION", "1.0.0")
+	t.Setenv("MOBTALE_SDK_DEPRECATED_BELOW", "1.2.0")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b := cfg.SDK.DeprecatedBelow; b == nil || b.Major != 1 || b.Minor != 2 || b.Patch != 0 {
+		t.Fatalf("DeprecatedBelow = %+v, want 1.2.0", b)
+	}
+
+	t.Setenv("MOBTALE_SDK_DEPRECATED_BELOW", "1.0.0")
+	if _, err := Load(); !errors.Is(err, ErrSDKDeprecatedBelowMin) {
+		t.Fatalf("not newer than the minimum: %v", err)
+	}
+	t.Setenv("MOBTALE_SDK_DEPRECATED_BELOW", "soon")
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "MOBTALE_SDK_DEPRECATED_BELOW") {
+		t.Fatalf("not a version: %v", err)
 	}
 }

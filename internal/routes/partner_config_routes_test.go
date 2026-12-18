@@ -12,15 +12,21 @@ import (
 // testThemeCornerRadius shows a corner radius of 0 is served, not dropped.
 var testThemeCornerRadius = 0
 
+// testDeprecatedBelow marks the 1.0.0 that sdkHeaders send as deprecated,
+// which only shows when webhooks are on.
+var testDeprecatedBelow = sdkclient.Version{Major: 1, Minor: 1}
+
 // partnerConfigTestConfig adds the partner config settings to the routes'
 // test configuration.
-func partnerConfigTestConfig(cfg config.Config) config.Config {
+func partnerConfigTestConfig(cfg config.Config, webhooks config.Webhooks) config.Config {
 	cfg.PartnerConfig = config.PartnerConfig{
 		CacheTTL: 5 * time.Minute,
 		Theme:    config.Theme{Mode: "dark", PrimaryColor: "#FF6600", CornerRadiusPx: &testThemeCornerRadius},
 	}
 	cfg.Decisioning.UserDailyCompletionCap = 10
 	cfg.SDK.MinVersion = testMinSDKVersion
+	cfg.SDK.DeprecatedBelow = &testDeprecatedBelow
+	cfg.Webhooks = webhooks
 	return cfg
 }
 

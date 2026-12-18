@@ -18,7 +18,7 @@ func (w *Webhooks) SetEndpoint(ctx context.Context, publisherID, environment, ur
 	if !rules.IsEnvironment(environment) {
 		return models.CreatedEndpoint{}, models.ErrInvalidEnvironment
 	}
-	if err := rules.ValidateEndpointURL(url, w.settings.AllowInsecureURLs); err != nil {
+	if err := rules.ValidateEndpointURL(url, w.settings.AllowInsecureURLs, w.settings.AllowPrivateAddresses); err != nil {
 		return models.CreatedEndpoint{}, err
 	}
 	e := models.Endpoint{ID: rules.NewEndpointID(), PublisherID: publisherID, Environment: environment, URL: url, CreatedAt: now}

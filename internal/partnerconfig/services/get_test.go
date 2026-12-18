@@ -43,6 +43,7 @@ func TestGetBuildsTheSessionsAppConfig(t *testing.T) {
 			"app_2": {{ID: "plc_2"}},
 		}},
 		fakeBlockedBrands{byPublisher: map[string][]string{"pub_1": {"brd_x"}}},
+		nil,
 		testSettings,
 	)
 	got, err := configs.Get(context.Background(), models.Requester{PublisherID: "pub_1", AppID: "app_1", Environment: "live"})
@@ -61,7 +62,7 @@ func TestGetBuildsTheSessionsAppConfig(t *testing.T) {
 }
 
 func TestGetGivesEmptyListsNotNil(t *testing.T) {
-	configs := services.NewPartnerConfigs(fakePlacements{}, fakeBlockedBrands{}, testSettings)
+	configs := services.NewPartnerConfigs(fakePlacements{}, fakeBlockedBrands{}, nil, testSettings)
 	got, err := configs.Get(context.Background(), models.Requester{PublisherID: "pub_1", AppID: "app_1", Environment: "sandbox"})
 	if err != nil || got.Placements == nil || got.BlockedBrandIDs == nil {
 		t.Fatalf("got %+v, %v; want empty lists", got, err)
@@ -71,10 +72,10 @@ func TestGetGivesEmptyListsNotNil(t *testing.T) {
 func TestGetPassesLookupErrorsOn(t *testing.T) {
 	failure := errors.New("db down")
 	requester := models.Requester{PublisherID: "pub_1", AppID: "app_1"}
-	if _, err := services.NewPartnerConfigs(fakePlacements{err: failure}, fakeBlockedBrands{}, testSettings).Get(context.Background(), requester); !errors.Is(err, failure) {
+	if _, err := services.NewPartnerConfigs(fakePlacements{err: failure}, fakeBlockedBrands{}, nil, testSettings).Get(context.Background(), requester); !errors.Is(err, failure) {
 		t.Fatalf("placements failing: %v", err)
 	}
-	if _, err := services.NewPartnerConfigs(fakePlacements{}, fakeBlockedBrands{err: failure}, testSettings).Get(context.Background(), requester); !errors.Is(err, failure) {
+	if _, err := services.NewPartnerConfigs(fakePlacements{}, fakeBlockedBrands{err: failure}, nil, testSettings).Get(context.Background(), requester); !errors.Is(err, failure) {
 		t.Fatalf("blocked brands failing: %v", err)
 	}
 }
