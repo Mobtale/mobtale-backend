@@ -88,9 +88,9 @@ func TestExpiryTakesOnlyOldUnspentUnreservedCredits(t *testing.T) {
 	if got := mustBalanceOf(t, l, wallet.ID); got != 200 {
 		t.Fatalf("wallet %d, want the 200 still reserved", got)
 	}
-	kept, err := l.FindAccount(ctx, ledgermodels.AccountExpiredCredits, "pub_live")
+	kept, err := l.FindAccount(ctx, ledgermodels.AccountMobtaleRevenue, models.MobtaleOwnerRef)
 	if err != nil || kept.Balance != 500 {
-		t.Fatalf("expired credits account %+v, %v", kept, err)
+		t.Fatalf("Mobtale revenue account %+v, %v", kept, err)
 	}
 
 	again, err := expiry.ExpireDue(ctx, later, 1)
