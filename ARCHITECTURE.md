@@ -56,7 +56,7 @@ internal/ledger/
 | Module | Responsibility | Status |
 | --- | --- | --- |
 | `ledger` | Double-entry money: accounts, balanced idempotent transactions, integrity | Done |
-| `tenancy` | Brands, publishers, apps, placements, blocked brands, roles, API credentials | Done (roles with `admin`) |
+| `tenancy` | Brands, publishers, apps, placements, blocked brands, API credentials | Done |
 | `session` | Partner secret → short-lived user session token | Done |
 | `campaigns` | Lifecycle, budgets (funded and refunded via ledger), daily budgets, schedules, creatives, admin list | Done |
 | `decisioning` | Eligibility filters (schedule, budgets, placement, daily pacing, blocked brands, user caps) + ranking, budget held by open deliveries, signed `delivery_id`, decision and delivery log, rate limit | Done (V0) |
@@ -69,7 +69,7 @@ internal/ledger/
 | `payouts` | Admin records money sent to a publisher by its transfer reference; moves what is owed (redeemed credits first, then revenue share) to settlement once per reference, never more than is owed; shows owed and paid out | Done |
 | `reconciliation` | Worker check, read-only, that every verified engagement, reversal and confirmed redemption has exactly the ledger posting it should, and every posting has its record; issues are logged by record id | Done |
 | `reporting` | Dashboard numbers from rollups (event summaries already exist in `events`) | Planned |
-| `admin` | Approvals, emergency stop, audit | Planned |
+| `admin` | Dashboard users with roles (super admin, brand, publisher) and hashed tokens; the bootstrap `MOBTALE_ADMIN_TOKEN` acts as a super admin; only super admins use `/v1/admin`; every admin change is written to the audit log before it runs (refused if it cannot be); an emergency stop makes ad requests return no gigs (`PAUSED`) until cleared. Campaign approval is the existing approve action | Done |
 
 ## Lifecycle of one gig
 

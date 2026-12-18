@@ -14,7 +14,7 @@ import (
 // set; the worker's log cleanup needs no key.
 func newDecisioningService(pool *pgxpool.Pool, tenancy *tenancyservices.Tenancy, campaigns *campaignservices.Campaigns, cfg config.Config) *decisioningservices.Decisioning {
 	placements := DecisioningPlacements{Tenancy: tenancy}
-	return decisioningservices.NewDecisioning(pool, DecisioningCampaigns{Campaigns: campaigns}, placements, placements, decisioningmodels.Settings{
+	return decisioningservices.NewDecisioning(pool, DecisioningCampaigns{Campaigns: campaigns}, placements, placements, DecisioningControl{Admin: NewAdmin(pool, cfg.Admin)}, decisioningmodels.Settings{
 		MaxGigs:                        cfg.Decisioning.MaxGigs,
 		DeliveryTTL:                    cfg.Decisioning.DeliveryTTL,
 		EmptyRetryAfter:                cfg.Decisioning.EmptyRetryAfter,

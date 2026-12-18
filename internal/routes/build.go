@@ -4,6 +4,8 @@ import (
 	"log/slog"
 	"net/http"
 
+	adminhandlers "github.com/Mobtale/mobtale-backend/internal/admin/handlers"
+	adminmodels "github.com/Mobtale/mobtale-backend/internal/admin/models"
 	campaignhandlers "github.com/Mobtale/mobtale-backend/internal/campaigns/handlers"
 	campaignmodels "github.com/Mobtale/mobtale-backend/internal/campaigns/models"
 	credithandlers "github.com/Mobtale/mobtale-backend/internal/credits/handlers"
@@ -56,9 +58,26 @@ func Build(log *slog.Logger, deps Dependencies) http.Handler {
 	eventBatches := eventhandlers.NewBatches(deps.Events, log, deps.MaxBodyBytes, eventsRequesterFrom)
 	mux.Handle("POST /v1/events:batch", sdkOnly(deps.MinSDKVersion, sessions, http.HandlerFunc(eventBatches.Create)))
 
+	// The bootstrap token turns the admin and dashboard routes on; dashboard
+	// users are made with it.
 	if deps.AdminToken != "" {
+		dashboard := adminhandlers.NewDashboard(deps.Admin, log, deps.MaxBodyBytes)
+		adminOnly := func(h http.HandlerFunc) http.Handler {
+			return dashboard.Require([]string{adminmodels.RoleSuperAdmin}, h)
+		}
+		anyRole := func(h http.HandlerFunc) http.Handler {
+			return dashboard.Require([]string{adminmodels.RoleSuperAdmin, adminmodels.RoleBrand, adminmodels.RolePublisher}, h)
+		}
+		mux.Handle("GET /v1/dashboard/me", anyRole(dashboard.Me))
+		mux.Handle("POST /v1/admin/dashboard-users", adminOnly(dashboard.CreateUser))
+		mux.Handle("GET /v1/admin/dashboard-users", adminOnly(dashboard.ListUsers))
+		mux.Handle("POST /v1/admin/dashboard-users/{userId}/disable", adminOnly(dashboard.DisableUser))
+		mux.Handle("GET /v1/admin/audit-log", adminOnly(dashboard.AuditLog))
+		mux.Handle("GET /v1/admin/emergency-stop", adminOnly(dashboard.EmergencyStop))
+		mux.Handle("POST /v1/admin/emergency-stop", adminOnly(dashboard.StartEmergencyStop))
+		mux.Handle("POST /v1/admin/emergency-stop/clear", adminOnly(dashboard.ClearEmergencyStop))
+
 		admin := tenancyhandlers.NewAdmin(deps.Tenancy, log, deps.MaxBodyBytes)
-		adminOnly := func(h http.HandlerFunc) http.Handler { return tenancyhandlers.RequireAdminToken(deps.AdminToken, h) }
 		mux.Handle("POST /v1/admin/brands", adminOnly(admin.CreateBrand))
 		mux.Handle("POST /v1/admin/publishers", adminOnly(admin.CreatePublisher))
 		mux.Handle("POST /v1/admin/publishers/{publisherId}/apps", adminOnly(admin.CreateApp))

@@ -5,6 +5,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	adminservices "github.com/Mobtale/mobtale-backend/internal/admin/services"
 	campaignservices "github.com/Mobtale/mobtale-backend/internal/campaigns/services"
 	creditservices "github.com/Mobtale/mobtale-backend/internal/credits/services"
 	decisioningservices "github.com/Mobtale/mobtale-backend/internal/decisioning/services"
@@ -24,6 +25,7 @@ type Dependencies struct {
 	ReadinessTimeout time.Duration
 	MaxBodyBytes     int64
 	AdminToken       string
+	Admin            *adminservices.Admin
 	Tenancy          *tenancyservices.Tenancy
 	Sessions         *sessionservices.Sessions
 	Campaigns        *campaignservices.Campaigns

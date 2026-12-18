@@ -36,7 +36,7 @@ func TestVerifyDeliveryAcceptsOnlyItsOwnUserBeforeExpiry(t *testing.T) {
 	flipped := []byte(signature)
 	flipped[0] ^= 1
 	otherUser := f.mustRequester(t, "user-2")
-	otherKey := services.NewDecisioning(f.pool, nil, nil, nil, models.Settings{SigningKey: []byte("another-signing-key-0123456789abcdef")})
+	otherKey := services.NewDecisioning(f.pool, nil, nil, nil, nil, models.Settings{SigningKey: []byte("another-signing-key-0123456789abcdef")})
 	cases := []struct {
 		name        string
 		decisioning *services.Decisioning

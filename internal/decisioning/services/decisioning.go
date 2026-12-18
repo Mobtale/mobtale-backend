@@ -11,9 +11,10 @@ type Decisioning struct {
 	campaigns  models.CampaignSource
 	placements models.PlacementSource
 	brands     models.BrandSource
+	control    models.DeliveryControl
 	settings   models.Settings
 }
 
-func NewDecisioning(pool *pgxpool.Pool, campaigns models.CampaignSource, placements models.PlacementSource, brands models.BrandSource, settings models.Settings) *Decisioning {
-	return &Decisioning{pool: pool, campaigns: campaigns, placements: placements, brands: brands, settings: settings}
+func NewDecisioning(pool *pgxpool.Pool, campaigns models.CampaignSource, placements models.PlacementSource, brands models.BrandSource, control models.DeliveryControl, settings models.Settings) *Decisioning {
+	return &Decisioning{pool: pool, campaigns: campaigns, placements: placements, brands: brands, control: control, settings: settings}
 }
