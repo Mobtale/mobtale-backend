@@ -24,6 +24,11 @@ curl localhost:8080/readyz
 
 `make help` lists every target.
 
+To see one gig go all the way through, with `make run` and `make worker`
+running, follow the pilot notes in `.env.example` and run `make pilot`. It
+seeds its own brand, publisher and campaign, plays a Video Poll, redeems,
+pays the publisher out and checks the books. CI runs it on every pull request.
+
 ## Layout
 
 See `ARCHITECTURE.md` for the full layout and `CODEBUILDING.md` for the coding
