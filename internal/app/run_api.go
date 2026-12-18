@@ -60,7 +60,7 @@ func RunAPI() int {
 	}
 	notices := NewWebhookNotices(webhooks, sessions)
 	credits, redemptions := NewWallet(pool, sessions, notices, cfg)
-	verification := NewVerification(pool, decisioning, campaigns, tenancy, credits, notices, cfg)
+	verification := NewVerification(pool, decisioning, campaigns, tenancy, credits, NewCreditReversals(pool, credits, redemptions), notices, cfg)
 	handler := routes.Build(log, routes.Dependencies{
 		Pool:             pool,
 		ReadinessTimeout: cfg.HTTP.ReadinessTimeout,

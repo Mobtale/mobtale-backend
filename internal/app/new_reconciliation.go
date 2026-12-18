@@ -20,6 +20,8 @@ func NewReconciliation(pool *pgxpool.Pool, cfg config.Config) *reconciliationser
 		RedemptionKeyPrefix: creditrules.RedemptionKey(""),
 		RedemptionKind:      creditmodels.LedgerKindRedeem,
 		WalletAccountType:   ledgermodels.AccountUserCredits,
+		ReversalKeyPrefix:   creditrules.ReversalKey(creditrules.EngagementKey("")),
+		ReversalKind:        creditmodels.LedgerKindReversal,
 	}, reconciliationmodels.Settings{
 		CreditValuePaise:  cfg.Credits.ValuePaise,
 		Lookback:          cfg.Worker.ReconciliationLookback,

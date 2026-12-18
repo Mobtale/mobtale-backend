@@ -9,4 +9,6 @@ const (
 	MetadataRedemptionID = "redemption_id"
 	// MetadataExpiredBefore is the time before which earned credits expired.
 	MetadataExpiredBefore = "expired_before"
+	// MetadataReversalReason is why an engagement's payment was reversed.
+	MetadataReversalReason = "reversal_reason"
 )

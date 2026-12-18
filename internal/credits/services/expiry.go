@@ -8,8 +8,8 @@ import (
 )
 
 // Expiry takes credits that outlived Settings.ExpireAfter out of wallets.
-// Live credits' value goes to the publisher's expired credits account until
-// it is settled; sandbox credits go back to the sandbox funding.
+// Live credits' value goes to Mobtale's revenue; sandbox credits go back to
+// the sandbox funding.
 type Expiry struct {
 	pool         *pgxpool.Pool
 	ledger       *ledgerservices.Ledger

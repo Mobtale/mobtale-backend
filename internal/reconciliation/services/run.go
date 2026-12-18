@@ -36,6 +36,12 @@ func (r *Reconciliation) Run(ctx context.Context, now time.Time) ([]models.Issue
 		{models.CheckSpendMismatch, func() ([]models.Issue, error) {
 			return repository.FindSpendMismatches(ctx, r.pool, since, r.links, limit)
 		}},
+		{models.CheckUnpostedReversal, func() ([]models.Issue, error) {
+			return repository.FindUnpostedReversals(ctx, r.pool, since, r.links, limit)
+		}},
+		{models.CheckReversalWithoutEngagement, func() ([]models.Issue, error) {
+			return repository.FindReversalsWithoutEngagement(ctx, r.pool, since, r.links, limit)
+		}},
 	}
 	var issues []models.Issue
 	for _, c := range checks {

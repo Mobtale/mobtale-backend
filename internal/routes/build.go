@@ -77,6 +77,11 @@ func Build(log *slog.Logger, deps Dependencies) http.Handler {
 			mux.Handle("POST /v1/admin/campaigns/{campaignId}/"+action, adminOnly(campaigns.ChangeStatus(action)))
 		}
 
+		if deps.Verification != nil {
+			engagementAdmin := verificationhandlers.NewAdmin(deps.Verification, log, deps.MaxBodyBytes)
+			mux.Handle("POST /v1/admin/engagements/{engagementId}/reverse", adminOnly(engagementAdmin.Reverse))
+		}
+
 		reports := eventhandlers.NewReports(deps.Events, log)
 		mux.Handle("GET /v1/admin/reports/events", adminOnly(reports.Summaries))
 

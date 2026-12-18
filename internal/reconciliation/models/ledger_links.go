@@ -8,4 +8,8 @@ type LedgerLinks struct {
 	RedemptionKeyPrefix string
 	RedemptionKind      string
 	WalletAccountType   string
+	// ReversalKeyPrefix and ReversalKind are how credits posts the reversal
+	// of an engagement's payment.
+	ReversalKeyPrefix string
+	ReversalKind      string
 }

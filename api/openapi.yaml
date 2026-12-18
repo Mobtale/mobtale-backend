@@ -1086,6 +1086,51 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
 
+  /v1/admin/engagements/{engagementId}/reverse:
+    post:
+      tags: [admin]
+      operationId: reverseEngagement
+      summary: Take back what a verified engagement paid
+      description: |
+        For fraud, a brand's refund or a mistake. Posts one ledger
+        transaction, the exact opposite of the engagement's payment: the
+        user's credits, the publisher's and Mobtale's shares come out and the
+        price goes back into the campaign's budget. The engagement stays
+        `verified` and records when and why. Reversing an engagement already
+        reversed returns that first reversal, whatever `reason` is sent.
+        Refused when the engagement is not verified
+        (`ENGAGEMENT_NOT_VERIFIED`), when the user has already spent or
+        reserved the credits (`INSUFFICIENT_CREDITS`), or when an account it
+        paid no longer holds its share, for example a publisher already paid
+        out (`REVERSAL_NOT_COVERED`). Sends no webhook.
+      security:
+        - adminToken: []
+      parameters:
+        - $ref: "#/components/parameters/EngagementId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReverseEngagementRequest"
+      responses:
+        "200":
+          description: Reversed, now or by an earlier request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EngagementReversal"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
   /v1/admin/reports/events:
     get:
       tags: [admin]
@@ -1274,8 +1319,9 @@ components:
       description: |
         The request clashes with current state, for example
         `DAILY_CAP_REACHED`, `BUDGET_EXHAUSTED`, `INSUFFICIENT_CREDITS`,
-        `REDEMPTION_NOT_RESERVED`, `IDEMPOTENCY_CONFLICT` or
-        `CAMPAIGN_STATE_CONFLICT`
+        `REDEMPTION_NOT_RESERVED`, `IDEMPOTENCY_CONFLICT`,
+        `CAMPAIGN_STATE_CONFLICT`, `ENGAGEMENT_NOT_VERIFIED` or
+        `REVERSAL_NOT_COVERED`
       content:
         application/json:
           schema:
@@ -1347,6 +1393,8 @@ components:
         - BUDGET_EXHAUSTED
         - INSUFFICIENT_CREDITS
         - REDEMPTION_NOT_RESERVED
+        - ENGAGEMENT_NOT_VERIFIED
+        - REVERSAL_NOT_COVERED
         - IDEMPOTENCY_CONFLICT
         - CAMPAIGN_STATE_CONFLICT
         - SDK_VERSION_UNSUPPORTED
@@ -1627,6 +1675,34 @@ components:
           type: integer
           minimum: 1
           maximum: 300
+
+    ReverseEngagementRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          $ref: "#/components/schemas/ReversalReason"
+
+    ReversalReason:
+      type: string
+      enum: [fraud, brand_refund, mistake]
+
+    EngagementReversal:
+      type: object
+      required: [engagementId, reason, creditsReversed, reversedAt]
+      properties:
+        engagementId:
+          type: string
+        reason:
+          $ref: "#/components/schemas/ReversalReason"
+        creditsReversed:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The credits taken back from the user's wallet.
+        reversedAt:
+          type: string
+          format: date-time
 
     FundCampaignRequest:
       type: object

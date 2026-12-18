@@ -10,4 +10,10 @@ var (
 	ErrBudgetExhausted = errors.New("credits: the campaign's budget cannot pay this engagement")
 	// ErrInsufficientCredits means the wallet holds less than a spend asks.
 	ErrInsufficientCredits = errors.New("credits: the wallet holds fewer credits than this spend")
+	// ErrEngagementNotPaid means no payment was posted for the engagement, so
+	// there is nothing to reverse.
+	ErrEngagementNotPaid = errors.New("credits: the engagement was never paid")
+	// ErrReversalNotCovered means an account the payment went to no longer
+	// holds its share, for example a publisher that was already paid out.
+	ErrReversalNotCovered = errors.New("credits: an account the engagement paid no longer holds its share")
 )

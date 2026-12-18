@@ -18,7 +18,7 @@ func writeVerificationError(w http.ResponseWriter, r *http.Request, log *slog.Lo
 		log.Warn("completion rejected", "engagement_id", rejected.EngagementID, "reason", rejected.Reason, "request_id", httpx.RequestIDFrom(r.Context()))
 		httpx.WriteError(w, r, http.StatusUnprocessableEntity, "FRAUD_DETECTED", "the completion was not accepted", false)
 	case errors.Is(err, httpx.ErrInvalidJSON), errors.Is(err, models.ErrMissingDeliveryID), errors.Is(err, models.ErrMissingStartToken),
-		errors.Is(err, models.ErrInvalidIdempotencyKey), errors.Is(err, models.ErrInvalidAnswer):
+		errors.Is(err, models.ErrInvalidIdempotencyKey), errors.Is(err, models.ErrInvalidAnswer), errors.Is(err, models.ErrInvalidReversalReason):
 		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_REQUEST", err.Error(), false)
 	case errors.Is(err, models.ErrEngagementNotFound):
 		httpx.WriteError(w, r, http.StatusNotFound, "NOT_FOUND", err.Error(), false)
@@ -34,6 +34,12 @@ func writeVerificationError(w http.ResponseWriter, r *http.Request, log *slog.Lo
 		httpx.WriteError(w, r, http.StatusConflict, "DAILY_CAP_REACHED", err.Error(), false)
 	case errors.Is(err, models.ErrBudgetExhausted):
 		httpx.WriteError(w, r, http.StatusConflict, "BUDGET_EXHAUSTED", err.Error(), false)
+	case errors.Is(err, models.ErrEngagementNotVerified):
+		httpx.WriteError(w, r, http.StatusConflict, "ENGAGEMENT_NOT_VERIFIED", err.Error(), false)
+	case errors.Is(err, models.ErrCreditsSpent):
+		httpx.WriteError(w, r, http.StatusConflict, "INSUFFICIENT_CREDITS", err.Error(), false)
+	case errors.Is(err, models.ErrReversalNotCovered):
+		httpx.WriteError(w, r, http.StatusConflict, "REVERSAL_NOT_COVERED", err.Error(), false)
 	default:
 		log.Error("engagement request failed", "error", err, "request_id", httpx.RequestIDFrom(r.Context()))
 		httpx.WriteError(w, r, http.StatusInternalServerError, "INTERNAL", "unexpected error", false)

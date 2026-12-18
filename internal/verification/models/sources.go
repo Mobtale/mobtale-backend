@@ -26,4 +26,7 @@ type CampaignSource interface {
 // the campaign cannot pay.
 type Wallet interface {
 	Pay(ctx context.Context, tx pgx.Tx, p Payment) (Paid, error)
+	// Reverse takes back what Pay paid for an engagement, once, and returns
+	// the credits it took from the user.
+	Reverse(ctx context.Context, tx pgx.Tx, r Reversal) (int64, error)
 }

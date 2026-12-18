@@ -14,7 +14,7 @@ import (
 
 // NewVerification is nil when decisioning is (no signing key): with no
 // deliveries to start, there is nothing to verify. notices may be nil.
-func NewVerification(pool *pgxpool.Pool, decisioning *decisioningservices.Decisioning, campaigns *campaignservices.Campaigns, tenancy *tenancyservices.Tenancy, credits *creditservices.Credits, notices *WebhookNotices, cfg config.Config) *verificationservices.Verification {
+func NewVerification(pool *pgxpool.Pool, decisioning *decisioningservices.Decisioning, campaigns *campaignservices.Campaigns, tenancy *tenancyservices.Tenancy, credits *creditservices.Credits, reversals *creditservices.Reversals, notices *WebhookNotices, cfg config.Config) *verificationservices.Verification {
 	if decisioning == nil {
 		return nil
 	}
@@ -23,7 +23,7 @@ func NewVerification(pool *pgxpool.Pool, decisioning *decisioningservices.Decisi
 		notifier = notices
 	}
 	return verificationservices.NewVerification(pool, VerificationDeliveries{Decisioning: decisioning},
-		VerificationCampaigns{Campaigns: campaigns, Tenancy: tenancy}, VerificationWallet{Credits: credits}, notifier,
+		VerificationCampaigns{Campaigns: campaigns, Tenancy: tenancy}, VerificationWallet{Credits: credits, Reversals: reversals}, notifier,
 		verificationmodels.Settings{
 			SigningKey:          []byte(cfg.Decisioning.SigningKey),
 			StartTokenTTL:       cfg.Verification.StartTokenTTL,
