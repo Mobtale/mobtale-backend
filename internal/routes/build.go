@@ -36,21 +36,21 @@ func Build(log *slog.Logger, deps Dependencies) http.Handler {
 	mux.Handle("POST /v1/sdk/sessions", partner.RequireSecret(http.HandlerFunc(sessions.Create)))
 
 	partnerConfigs := partnerconfighandlers.NewPartnerConfigs(deps.PartnerConfigs, log, partnerConfigRequesterFrom)
-	mux.Handle("GET /v1/partner/config", sdkOnly(deps.MinSDKVersion, sessions, http.HandlerFunc(partnerConfigs.Get)))
+	handleForBrowser(mux, deps.CORS, "GET /v1/partner/config", sdkOnly(deps.MinSDKVersion, sessions, http.HandlerFunc(partnerConfigs.Get)))
 
 	if deps.Decisioning != nil {
 		adRequests := decisioninghandlers.NewAdRequests(deps.Decisioning, log, deps.MaxBodyBytes, decisioningRequesterFrom)
-		mux.Handle("POST /v1/ad-requests", sdkOnly(deps.MinSDKVersion, sessions, http.HandlerFunc(adRequests.Create)))
+		handleForBrowser(mux, deps.CORS, "POST /v1/ad-requests", sdkOnly(deps.MinSDKVersion, sessions, http.HandlerFunc(adRequests.Create)))
 	}
 
 	if deps.Verification != nil {
 		engagements := verificationhandlers.NewEngagements(deps.Verification, log, deps.MaxBodyBytes, verificationRequesterFrom)
-		mux.Handle("POST /v1/engagement-sessions", sdkOnly(deps.MinSDKVersion, sessions, http.HandlerFunc(engagements.Start)))
-		mux.Handle("POST /v1/engagements/{engagementId}/complete", sdkOnly(deps.MinSDKVersion, sessions, http.HandlerFunc(engagements.Complete)))
+		handleForBrowser(mux, deps.CORS, "POST /v1/engagement-sessions", sdkOnly(deps.MinSDKVersion, sessions, http.HandlerFunc(engagements.Start)))
+		handleForBrowser(mux, deps.CORS, "POST /v1/engagements/{engagementId}/complete", sdkOnly(deps.MinSDKVersion, sessions, http.HandlerFunc(engagements.Complete)))
 	}
 	wallets := credithandlers.NewWallets(deps.Credits, log, walletUserFrom)
-	mux.Handle("GET /v1/credits/balance", walletAuth(sessions, partner, http.HandlerFunc(wallets.Balance)))
-	mux.Handle("GET /v1/credits/transactions", walletAuth(sessions, partner, http.HandlerFunc(wallets.Transactions)))
+	handleForBrowser(mux, deps.CORS, "GET /v1/credits/balance", walletAuth(sessions, partner, http.HandlerFunc(wallets.Balance)))
+	handleForBrowser(mux, deps.CORS, "GET /v1/credits/transactions", walletAuth(sessions, partner, http.HandlerFunc(wallets.Transactions)))
 	redemptions := redemptionhandlers.NewRedemptions(deps.Redemptions, log, deps.MaxBodyBytes, redemptionCallerFrom)
 	mux.Handle("POST /v1/redemptions", partner.RequireSecret(http.HandlerFunc(redemptions.Create)))
 	mux.Handle("POST /v1/redemptions/{redemptionId}/confirm", partner.RequireSecret(http.HandlerFunc(redemptions.Confirm)))
@@ -61,7 +61,7 @@ func Build(log *slog.Logger, deps Dependencies) http.Handler {
 		mux.Handle("PUT /v1/partner/webhook-endpoint", partner.RequireSecret(http.HandlerFunc(partnerWebhooks.SetEndpoint)))
 	}
 	eventBatches := eventhandlers.NewBatches(deps.Events, log, deps.MaxBodyBytes, eventsRequesterFrom)
-	mux.Handle("POST /v1/events:batch", sdkOnly(deps.MinSDKVersion, sessions, http.HandlerFunc(eventBatches.Create)))
+	handleForBrowser(mux, deps.CORS, "POST /v1/events:batch", sdkOnly(deps.MinSDKVersion, sessions, http.HandlerFunc(eventBatches.Create)))
 
 	// The bootstrap token turns the admin and dashboard routes on; dashboard
 	// users are made with it.

@@ -10,6 +10,7 @@ import (
 
 	"github.com/Mobtale/mobtale-backend/internal/platform/config"
 	"github.com/Mobtale/mobtale-backend/internal/platform/db"
+	"github.com/Mobtale/mobtale-backend/internal/platform/httpx"
 	"github.com/Mobtale/mobtale-backend/internal/platform/logging"
 	"github.com/Mobtale/mobtale-backend/internal/routes"
 	sessionmodels "github.com/Mobtale/mobtale-backend/internal/session/models"
@@ -58,6 +59,9 @@ func RunAPI() int {
 		log.Warn("MOBTALE_WEBHOOK_SIGNING_KEY is not set, so partner webhooks are off")
 	}
 	notices := NewWebhookNotices(webhooks, sessions)
+	if len(cfg.Browser.AllowedOrigins) == 0 {
+		log.Warn("MOBTALE_BROWSER_ALLOWED_ORIGINS is not set, so the hosted Gig UI can't call the API from a browser")
+	}
 	credits, redemptions := NewWallet(pool, sessions, notices, cfg)
 	verification := NewVerification(pool, decisioning, campaigns, tenancy, credits, NewCreditReversals(pool, credits, redemptions), notices, cfg)
 	handler := routes.Build(log, routes.Dependencies{
@@ -78,6 +82,7 @@ func RunAPI() int {
 		Payouts:          NewPayouts(pool),
 		Webhooks:         webhooks,
 		MinSDKVersion:    cfg.SDK.MinVersion,
+		CORS:             httpx.NewCORSPolicy(cfg.Browser.AllowedOrigins, cfg.Browser.PreflightMaxAge),
 	})
 	server := newHTTPServer(cfg.HTTP, handler)
 	if err := serveUntilStopped(ctx, server, cfg.HTTP.ShutdownTimeout, log); err != nil && !errors.Is(err, http.ErrServerClosed) {

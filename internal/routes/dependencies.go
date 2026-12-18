@@ -12,6 +12,7 @@ import (
 	eventservices "github.com/Mobtale/mobtale-backend/internal/events/services"
 	partnerconfigservices "github.com/Mobtale/mobtale-backend/internal/partnerconfig/services"
 	payoutservices "github.com/Mobtale/mobtale-backend/internal/payouts/services"
+	"github.com/Mobtale/mobtale-backend/internal/platform/httpx"
 	"github.com/Mobtale/mobtale-backend/internal/platform/sdkclient"
 	redemptionservices "github.com/Mobtale/mobtale-backend/internal/redemption/services"
 	sessionservices "github.com/Mobtale/mobtale-backend/internal/session/services"
@@ -41,4 +42,7 @@ type Dependencies struct {
 	// Webhooks is nil when no webhook signing key is set; endpoints cannot be set then.
 	Webhooks      *webhookservices.Webhooks
 	MinSDKVersion sdkclient.Version
+	// CORS lets the hosted Gig UI call the SDK routes from a browser. The zero
+	// value keeps browser calls off.
+	CORS httpx.CORSPolicy
 }

@@ -122,3 +122,4 @@ ledger rows are append-only; the worker checks integrity every hour.
 | Server-side verification | The client is never trusted for billable events |
 | Partner-scoped credits | Simpler liability, privacy, no cross-app identity |
 | Contract-first API (OpenAPI) | SDK and backend can be built in parallel |
+| Browser access only for SDK routes, by listed origin | The hosted Gig UI calls the API from its own origin (`MOBTALE_BROWSER_ALLOWED_ORIGINS`); partner-secret and admin routes never answer browsers, and no cookies are allowed |

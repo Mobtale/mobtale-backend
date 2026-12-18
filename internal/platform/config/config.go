@@ -6,6 +6,7 @@ type Config struct {
 	AutoMigrate   bool
 	RedisURL      string
 	HTTP          HTTP
+	Browser       Browser
 	Database      Database
 	Worker        Worker
 	Admin         Admin
