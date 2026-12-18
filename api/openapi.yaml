@@ -167,7 +167,8 @@ paths:
         Brands the publisher blocks are never offered. A user may complete
         each campaign a configured number of times a day; once they have
         completed the partner's daily number of gigs, `gigs` is empty with
-        `DAILY_CAP_REACHED` and `retryAt` at the start of the next day. Past
+        `DAILY_CAP_REACHED` and `retryAt` at the start of the next day. While
+        Mobtale has paused all delivery, `gigs` is empty with `PAUSED`. Past
         the per-user request limit the answer is 429 `RATE_LIMITED` with
         `Retry-After`.
 
@@ -548,6 +549,257 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
 
+  /v1/dashboard/me:
+    get:
+      tags: [admin]
+      operationId: getDashboardMe
+      summary: Who a dashboard token belongs to
+      description: |
+        Any dashboard user, of any role, or the bootstrap admin token. A
+        brand user is tied to `brandId` and a publisher user to
+        `publisherId`; the bootstrap token reads as the super admin
+        `bootstrap`.
+      security:
+        - adminToken: []
+      responses:
+        "200":
+          description: The caller
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardActor"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/dashboard-users:
+    post:
+      tags: [admin]
+      operationId: createDashboardUser
+      summary: Add a dashboard user and issue its token
+      description: |
+        The response holds the only copy of `token`; Mobtale keeps its hash.
+        A `brand` user names `brandId`, a `publisher` user `publisherId`, a
+        `super_admin` neither. Only super admins may use `/v1/admin` routes.
+      security:
+        - adminToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateDashboardUserRequest"
+      responses:
+        "201":
+          description: User created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedDashboardUser"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+    get:
+      tags: [admin]
+      operationId: listDashboardUsers
+      summary: List dashboard users, disabled ones too
+      security:
+        - adminToken: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: after
+          in: query
+          description: "`nextAfter` from the previous page."
+          schema:
+            type: string
+      responses:
+        "200":
+          description: One page, in id order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardUserPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/dashboard-users/{userId}/disable:
+    post:
+      tags: [admin]
+      operationId: disableDashboardUser
+      summary: Turn a dashboard user's token off
+      description: The token stops working at once. Disabling twice keeps the first time.
+      security:
+        - adminToken: []
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+      responses:
+        "200":
+          description: Disabled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardUser"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+
+  /v1/admin/audit-log:
+    get:
+      tags: [admin]
+      operationId: listAuditLog
+      summary: Every admin change, newest first
+      description: |
+        Each change through a `/v1/admin` route (any method but GET) is
+        written here before it runs, with who made it, the route and its
+        path values, never the request body. `status` is set once the change
+        finishes and is absent while it runs or if it never finished.
+      security:
+        - adminToken: []
+      parameters:
+        - name: actorId
+          in: query
+          description: Only this dashboard user's changes, or `bootstrap`.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: before
+          in: query
+          description: "`nextBefore` from the previous page."
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/emergency-stop:
+    get:
+      tags: [admin]
+      operationId: getEmergencyStop
+      summary: Whether gig delivery is stopped
+      security:
+        - adminToken: []
+      responses:
+        "200":
+          description: The active stop, or the last one cleared
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmergencyStopState"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    post:
+      tags: [admin]
+      operationId: startEmergencyStop
+      summary: Stop all gig delivery now
+      description: |
+        Until cleared, every ad request returns no gigs with `PAUSED`.
+        Engagements already started can still complete and pay. If a stop is
+        already active it is returned unchanged with 200.
+      security:
+        - adminToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StartEmergencyStopRequest"
+      responses:
+        "201":
+          description: Delivery stopped by this request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmergencyStopState"
+        "200":
+          description: A stop was already active
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmergencyStopState"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+
+  /v1/admin/emergency-stop/clear:
+    post:
+      tags: [admin]
+      operationId: clearEmergencyStop
+      summary: Let gigs serve again
+      description: Clearing with no active stop changes nothing.
+      security:
+        - adminToken: []
+      responses:
+        "200":
+          description: Delivery is on
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmergencyStopState"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+
   /v1/admin/brands:
     post:
       tags: [admin]
@@ -572,6 +824,10 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
         "500":
           $ref: "#/components/responses/InternalError"
 
@@ -599,6 +855,10 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
         "500":
           $ref: "#/components/responses/InternalError"
 
@@ -628,6 +888,10 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
@@ -651,6 +915,8 @@ paths:
                 $ref: "#/components/schemas/BlockedBrands"
         "401":
           $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
@@ -678,6 +944,10 @@ paths:
                 $ref: "#/components/schemas/BlockedBrands"
         "401":
           $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
@@ -701,6 +971,10 @@ paths:
                 $ref: "#/components/schemas/BlockedBrands"
         "401":
           $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
@@ -732,6 +1006,10 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
@@ -764,6 +1042,10 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
@@ -800,6 +1082,10 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
@@ -824,6 +1110,10 @@ paths:
                 $ref: "#/components/schemas/ApiCredential"
         "401":
           $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
@@ -859,6 +1149,10 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
@@ -905,6 +1199,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
         "500":
           $ref: "#/components/responses/InternalError"
 
@@ -926,6 +1222,8 @@ paths:
                 $ref: "#/components/schemas/AdminCampaign"
         "401":
           $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
@@ -963,6 +1261,10 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -991,6 +1293,10 @@ paths:
                 $ref: "#/components/schemas/AdminCampaign"
         "401":
           $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -1019,6 +1325,10 @@ paths:
                 $ref: "#/components/schemas/AdminCampaign"
         "401":
           $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -1047,6 +1357,10 @@ paths:
                 $ref: "#/components/schemas/AdminCampaign"
         "401":
           $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -1079,6 +1393,10 @@ paths:
                 $ref: "#/components/schemas/AdminCampaign"
         "401":
           $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -1124,6 +1442,10 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -1152,6 +1474,8 @@ paths:
                 $ref: "#/components/schemas/PublisherPayable"
         "401":
           $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
@@ -1200,6 +1524,10 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -1271,6 +1599,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
         "500":
           $ref: "#/components/responses/InternalError"
 
@@ -1279,7 +1609,9 @@ components:
     adminToken:
       type: http
       scheme: bearer
-      description: Mobtale admin token. Internal only.
+      description: |
+        The bootstrap admin token (`MOBTALE_ADMIN_TOKEN`), which acts as a
+        super admin, or a dashboard user's token (`mdt_...`). Internal only.
     partnerSecret:
       type: http
       scheme: bearer
@@ -1347,6 +1679,12 @@ components:
       schema:
         type: string
         maxLength: 128
+    UserId:
+      name: userId
+      in: path
+      required: true
+      schema:
+        type: string
     EngagementId:
       name: engagementId
       in: path
@@ -1369,6 +1707,20 @@ components:
   responses:
     AdminUnauthorized:
       description: Missing or wrong admin token (`INVALID_ADMIN_TOKEN`)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    AdminForbidden:
+      description: The dashboard user's role may not use this route (`FORBIDDEN`)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    AuditUnavailable:
+      description: |
+        The audit log could not be written, so nothing was changed
+        (`AUDIT_UNAVAILABLE`); retryable
       content:
         application/json:
           schema:
@@ -1460,6 +1812,8 @@ components:
         - INVALID_REQUEST
         - INVALID_API_SECRET
         - INVALID_ADMIN_TOKEN
+        - FORBIDDEN
+        - AUDIT_UNAVAILABLE
         - SESSION_EXPIRED
         - NOT_FOUND
         - DELIVERY_INVALID
@@ -1753,6 +2107,172 @@ components:
           minimum: 1
           maximum: 300
 
+    CreateDashboardUserRequest:
+      type: object
+      required: [name, role]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        role:
+          $ref: "#/components/schemas/DashboardRole"
+        brandId:
+          type: string
+          description: Required for `brand`, refused otherwise.
+        publisherId:
+          type: string
+          description: Required for `publisher`, refused otherwise.
+
+    DashboardRole:
+      type: string
+      enum: [super_admin, brand, publisher]
+
+    DashboardUser:
+      type: object
+      required: [id, name, role, tokenPrefix, createdAt]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        role:
+          $ref: "#/components/schemas/DashboardRole"
+        brandId:
+          type: string
+        publisherId:
+          type: string
+        tokenPrefix:
+          type: string
+          description: The start of the token, to tell tokens apart.
+        createdAt:
+          type: string
+          format: date-time
+        disabledAt:
+          type: string
+          format: date-time
+
+    IssuedDashboardUser:
+      type: object
+      required: [user, token]
+      properties:
+        user:
+          $ref: "#/components/schemas/DashboardUser"
+        token:
+          type: string
+          description: Shown only here. Send it as the bearer token.
+
+    DashboardUserPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DashboardUser"
+        nextAfter:
+          type: string
+          description: Absent on the last page.
+
+    DashboardActor:
+      type: object
+      required: [id, name, role]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        role:
+          $ref: "#/components/schemas/DashboardRole"
+        brandId:
+          type: string
+        publisherId:
+          type: string
+
+    AuditEntry:
+      type: object
+      required: [id, actorId, method, route, target, requestId, createdAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+        actorId:
+          type: string
+          description: The dashboard user's id, or `bootstrap`.
+        method:
+          type: string
+        route:
+          type: string
+          example: /v1/admin/campaigns/{campaignId}/approve
+        target:
+          type: object
+          additionalProperties:
+            type: string
+          description: The route's path values, such as `campaignId`.
+        requestId:
+          type: string
+        status:
+          type: integer
+          description: The HTTP status the change ended with.
+        createdAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: string
+          format: date-time
+
+    AuditPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditEntry"
+        nextBefore:
+          type: integer
+          format: int64
+          description: Absent on the last page.
+
+    StartEmergencyStopRequest:
+      type: object
+      required: [reason]
+      additionalProperties: false
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+
+    EmergencyStop:
+      type: object
+      required: [id, reason, startedBy, startedAt]
+      properties:
+        id:
+          type: string
+        reason:
+          type: string
+        startedBy:
+          type: string
+        startedAt:
+          type: string
+          format: date-time
+        clearedBy:
+          type: string
+        clearedAt:
+          type: string
+          format: date-time
+
+    EmergencyStopState:
+      type: object
+      required: [active]
+      properties:
+        active:
+          type: boolean
+        latest:
+          $ref: "#/components/schemas/EmergencyStop"
+
     ReverseEngagementRequest:
       type: object
       required: [reason]
@@ -2045,11 +2565,12 @@ components:
             $ref: "#/components/schemas/Gig"
         emptyReason:
           type: string
-          enum: [NO_GIGS, DAILY_CAP_REACHED]
+          enum: [NO_GIGS, DAILY_CAP_REACHED, PAUSED]
           description: |
             Set only when `gigs` is empty. `NO_GIGS`: nothing can serve here
             now. `DAILY_CAP_REACHED`: the user has completed as many gigs today
-            as the partner allows.
+            as the partner allows. `PAUSED`: Mobtale has paused all gigs for
+            now; ask again at `retryAt`.
         retryAt:
           type: string
           format: date-time

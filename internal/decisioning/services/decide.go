@@ -15,7 +15,8 @@ import (
 // the decision, empty or not, in one transaction. A campaign the user already
 // has an open delivery for is offered again with that delivery; any other
 // gets a new signed delivery, whose price a live campaign holds until the
-// delivery expires or is completed.
+// delivery expires or is completed. While Mobtale has stopped delivery the
+// decision is empty with PAUSED.
 func (s *Decisioning) Decide(ctx context.Context, r models.Requester, req models.AdRequest) (models.Decision, error) {
 	if strings.TrimSpace(req.PlacementID) == "" {
 		return models.Decision{}, models.ErrInvalidPlacementID
@@ -35,13 +36,21 @@ func (s *Decisioning) Decide(ctx context.Context, r models.Requester, req models
 
 	// Whole seconds, so the expiry signed into each delivery reads back the same.
 	now := time.Now().UTC().Truncate(time.Second)
-	candidates, err := s.allowedCandidates(ctx, r.PublisherID, placement, now)
+	stopped, err := s.control.DeliveryStopped(ctx)
 	if err != nil {
-		return models.Decision{}, err
+		return models.Decision{}, fmt.Errorf("read delivery control: %w", err)
 	}
-	brandNames, err := s.brandNamesOf(ctx, candidates)
-	if err != nil {
-		return models.Decision{}, err
+	var candidates []models.Candidate
+	var brandNames map[string]string
+	if !stopped {
+		candidates, err = s.allowedCandidates(ctx, r.PublisherID, placement, now)
+		if err != nil {
+			return models.Decision{}, err
+		}
+		brandNames, err = s.brandNamesOf(ctx, candidates)
+		if err != nil {
+			return models.Decision{}, err
+		}
 	}
 
 	tx, err := s.pool.Begin(ctx)
@@ -72,10 +81,14 @@ func (s *Decisioning) Decide(ctx context.Context, r models.Requester, req models
 		return models.Decision{}, fmt.Errorf("count today's completions: %w", err)
 	}
 	var offers []models.Offer
-	if rules.HasReachedCap(completedToday, s.settings.UserDailyCompletionCap) {
+	switch {
+	case stopped:
+		retryAt := now.Add(s.settings.EmptyRetryAfter)
+		record.EmptyReason, decision.EmptyReason, decision.RetryAt = models.EmptyReasonPaused, models.EmptyReasonPaused, &retryAt
+	case rules.HasReachedCap(completedToday, s.settings.UserDailyCompletionCap):
 		retryAt := dayEnd.UTC()
 		record.EmptyReason, decision.EmptyReason, decision.RetryAt = models.EmptyReasonDailyCapReached, models.EmptyReasonDailyCapReached, &retryAt
-	} else {
+	default:
 		offers, err = s.chooseOffers(ctx, tx, r, placement.ID, candidates, dayStart, now)
 		if err != nil {
 			return models.Decision{}, err

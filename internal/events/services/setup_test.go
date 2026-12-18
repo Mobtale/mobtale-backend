@@ -69,7 +69,7 @@ func newFixture(t *testing.T) fixture {
 		CreditValuePaise: 100, DayLocation: time.UTC, PageSizeDefault: 20, PageSizeMax: 100,
 	})
 	placements := app.DecisioningPlacements{Tenancy: tenancy}
-	decisioning := decisioningservices.NewDecisioning(pool, app.DecisioningCampaigns{Campaigns: campaigns}, placements, placements, decisioningmodels.Settings{
+	decisioning := decisioningservices.NewDecisioning(pool, app.DecisioningCampaigns{Campaigns: campaigns}, placements, placements, app.DecisioningControl{Admin: app.NewAdmin(pool, config.Admin{})}, decisioningmodels.Settings{
 		MaxGigs: 3, DeliveryTTL: 20 * time.Minute, EmptyRetryAfter: time.Minute, DayLocation: time.UTC,
 		SigningKey: testSigningKey, UserDailyCompletionCap: 100, UserCampaignDailyCompletionCap: 100,
 		RateWindow: time.Minute, RequestLimit: 1000,

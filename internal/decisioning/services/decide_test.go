@@ -152,3 +152,39 @@ func TestDecideRejectsBadRequestsAndOtherAppsPlacements(t *testing.T) {
 		})
 	}
 }
+
+func TestDecideOffersNothingWhileDeliveryIsStopped(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	f.mustServingCampaign(t, campaignTerms{pricePaise: 1000, rewardCredits: 4})
+	settings := models.Settings{
+		MaxGigs: 3, DeliveryTTL: testDeliveryTTL, EmptyRetryAfter: testRetryAfter, DayLocation: time.UTC,
+		SigningKey: testSigningKey, UserDailyCompletionCap: 100, UserCampaignDailyCompletionCap: 100,
+		RateWindow: time.Minute, RequestLimit: 1000,
+	}
+
+	before := time.Now().Truncate(time.Second)
+	decision, err := f.decisioningControlled(fixedControl{stopped: true}, settings).Decide(ctx, f.requester, models.AdRequest{PlacementID: f.placementID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(decision.Gigs) != 0 || decision.EmptyReason != models.EmptyReasonPaused || decision.RetryAt == nil || decision.RetryAt.Before(before.Add(testRetryAfter)) {
+		t.Fatalf("got %+v, want no gigs, PAUSED and a retry about %v away", decision, testRetryAfter)
+	}
+	var emptyReason string
+	var deliveries int
+	if err := f.pool.QueryRow(ctx, `SELECT empty_reason, (SELECT count(*) FROM deliveries WHERE decision_id = $1) FROM ad_decisions WHERE id = $1`, decision.ID).
+		Scan(&emptyReason, &deliveries); err != nil || emptyReason != models.EmptyReasonPaused || deliveries != 0 {
+		t.Fatalf("logged %q with %d deliveries, %v", emptyReason, deliveries, err)
+	}
+
+	resumed, err := f.decisioningControlled(fixedControl{}, settings).Decide(ctx, f.requester, models.AdRequest{PlacementID: f.placementID})
+	if err != nil || len(resumed.Gigs) != 1 {
+		t.Fatalf("after the stop: %+v, %v", resumed, err)
+	}
+
+	broken := errors.New("control down")
+	if _, err := f.decisioningControlled(fixedControl{err: broken}, settings).Decide(ctx, f.requester, models.AdRequest{PlacementID: f.placementID}); !errors.Is(err, broken) {
+		t.Fatalf("a control error must fail the request, not serve: %v", err)
+	}
+}

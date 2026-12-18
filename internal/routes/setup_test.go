@@ -159,6 +159,7 @@ func buildTestServer(t *testing.T, adminToken string, sessionSettings sessionmod
 		ReadinessTimeout: time.Second,
 		MaxBodyBytes:     testMaxBodyBytes,
 		AdminToken:       adminToken,
+		Admin:            app.NewAdmin(pool, config.Admin{Token: adminToken, PageSizeDefault: testPageSizeDefault, PageSizeMax: testPageSizeMax}),
 		Tenancy:          tenancy,
 		Sessions:         sessions,
 		Campaigns:        campaigns,

@@ -66,6 +66,7 @@ func RunAPI() int {
 		ReadinessTimeout: cfg.HTTP.ReadinessTimeout,
 		MaxBodyBytes:     cfg.HTTP.MaxBodyBytes,
 		AdminToken:       cfg.Admin.Token,
+		Admin:            NewAdmin(pool, cfg.Admin),
 		Tenancy:          tenancy,
 		Sessions:         sessions,
 		Campaigns:        campaigns,

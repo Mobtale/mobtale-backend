@@ -121,9 +121,22 @@ func (f fixture) decisioningWith(change func(*models.Settings)) *services.Decisi
 		RateWindow: time.Minute, RequestLimit: 1000,
 	}
 	change(&settings)
-	placements := app.DecisioningPlacements{Tenancy: f.tenancy}
-	return services.NewDecisioning(f.pool, app.DecisioningCampaigns{Campaigns: f.campaigns}, placements, placements, settings)
+	return f.decisioningControlled(fixedControl{}, settings)
 }
+
+func (f fixture) decisioningControlled(control models.DeliveryControl, settings models.Settings) *services.Decisioning {
+	placements := app.DecisioningPlacements{Tenancy: f.tenancy}
+	return services.NewDecisioning(f.pool, app.DecisioningCampaigns{Campaigns: f.campaigns}, placements, placements, control, settings)
+}
+
+// fixedControl stands in for the emergency stop, so these tests never depend
+// on a stop another package's test left behind.
+type fixedControl struct {
+	stopped bool
+	err     error
+}
+
+func (c fixedControl) DeliveryStopped(context.Context) (bool, error) { return c.stopped, c.err }
 
 // mustSandboxRequester opens a sandbox SDK session in the fixture's app.
 func (f fixture) mustSandboxRequester(t *testing.T, partnerUserRef string) models.Requester {
