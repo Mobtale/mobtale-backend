@@ -139,3 +139,16 @@ func TestRejectedErrorIsFraudDetected(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 }
+
+func TestIsReversalReason(t *testing.T) {
+	for _, ok := range []string{models.ReversalFraud, models.ReversalBrandRefund, models.ReversalMistake} {
+		if !rules.IsReversalReason(ok) {
+			t.Errorf("%q should be a reversal reason", ok)
+		}
+	}
+	for _, bad := range []string{"", "Fraud", "chargeback"} {
+		if rules.IsReversalReason(bad) {
+			t.Errorf("%q should not be a reversal reason", bad)
+		}
+	}
+}

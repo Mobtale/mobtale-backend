@@ -111,3 +111,31 @@ func TestExpiryKeyChangesWithEachExpiry(t *testing.T) {
 		t.Fatal("expiry keys must differ by wallet and by what has left it")
 	}
 }
+
+func TestReversalKeyNamesTheOriginal(t *testing.T) {
+	if got := rules.ReversalKey(rules.EngagementKey("eng_1")); got != "reverse:engagement:eng_1" {
+		t.Fatalf("ReversalKey = %q", got)
+	}
+}
+
+func TestHasAvailableLeavesReservedCreditsAlone(t *testing.T) {
+	if !rules.HasAvailable(1000, 200, 800) {
+		t.Error("1000 with 200 reserved should cover 800")
+	}
+	if rules.HasAvailable(1000, 300, 800) {
+		t.Error("1000 with 300 reserved should not cover 800")
+	}
+}
+
+func TestPaidToSumsOneAccount(t *testing.T) {
+	entries := []ledgermodels.Entry{{AccountID: 1, Amount: -900}, {AccountID: 2, Amount: 500}, {AccountID: 3, Amount: 400}}
+	if got := rules.PaidTo(entries, 2); got != 500 {
+		t.Errorf("PaidTo(2) = %d, want 500", got)
+	}
+	if got := rules.PaidTo(entries, 1); got != -900 {
+		t.Errorf("PaidTo(1) = %d, want -900", got)
+	}
+	if got := rules.PaidTo(entries, 9); got != 0 {
+		t.Errorf("PaidTo(9) = %d, want 0", got)
+	}
+}

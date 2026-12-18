@@ -24,4 +24,8 @@ type Engagement struct {
 	RejectionReason     string
 	CreditsEarned       int64
 	BalanceCreditsAfter int64
+	// ReversedAt is set once an admin reversed the payment; ReversalReason
+	// says why.
+	ReversedAt     *time.Time
+	ReversalReason string
 }

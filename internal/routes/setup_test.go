@@ -146,7 +146,7 @@ func buildTestServer(t *testing.T, adminToken string, sessionSettings sessionmod
 	webhooks := app.NewWebhooks(pool, cfg)
 	notices := app.NewWebhookNotices(webhooks, sessions)
 	credits, redemptions := app.NewWallet(pool, sessions, notices, cfg)
-	verification := app.NewVerification(pool, decisioning, campaigns, tenancy, credits, notices, cfg)
+	verification := app.NewVerification(pool, decisioning, campaigns, tenancy, credits, app.NewCreditReversals(pool, credits, redemptions), notices, cfg)
 	events := app.NewEvents(pool, decisioning, verification, config.Config{
 		Campaigns: config.Campaigns{DayLocation: time.UTC},
 		Events: config.Events{

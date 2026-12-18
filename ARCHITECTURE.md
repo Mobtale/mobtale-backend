@@ -62,11 +62,11 @@ internal/ledger/
 | `decisioning` | Eligibility filters (schedule, budgets, placement, daily pacing, blocked brands, user caps) + ranking, budget held by open deliveries, signed `delivery_id`, decision and delivery log, rate limit | Done (V0) |
 | `events` | Batched SDK analytics events, dedupe by session + sequence, linked to signed deliveries, per-session rate limit, retention cleanup, daily summaries rolled up by the worker and served to admins | Done |
 | `verification` | Engagement start with a signed start token, completion checks (token, poll answer, minimum watch time, same device, daily caps), one payout per engagement, rejection reasons kept server-side | Done |
-| `credits` | Partner-scoped balances and history (session or partner secret), pays verified engagements through the ledger; sandbox paid from a sandbox account; the worker expires old credits oldest first when MOBTALE_CREDIT_EXPIRE_AFTER_DAYS is set, and their value goes to Mobtale's revenue; reversals next | Done (balances, history, expiry) |
+| `credits` | Partner-scoped balances and history (session or partner secret), pays verified engagements through the ledger; sandbox paid from a sandbox account; the worker expires old credits oldest first when MOBTALE_CREDIT_EXPIRE_AFTER_DAYS is set, and their value goes to Mobtale's revenue; an admin can reverse a verified engagement's payment (fraud, brand refund, mistake) unless the user already spent the credits or the publisher was paid out | Done (balances, history, expiry, reversals) |
 | `redemption` | Reserve credits against a partner order (orderRef is the idempotency key), confirm through the ledger or cancel; reservations expire on their own and the worker marks them | Done |
 | `partnerconfig` | `GET /v1/partner/config` for the SDK: the session's app placements and the publisher's blocked brands from tenancy; credit, caps, SDK floor, theme and cache time from config (one theme for all partners in the pilot) | Done |
 | `webhooks` | Signed outbox to partner backends: admin sets an endpoint per publisher and environment; the worker signs and sends with retries | Done |
-| `reconciliation` | Worker check, read-only, that every verified engagement and confirmed redemption has exactly the ledger posting it should, and every posting has its record; issues are logged by record id | Done |
+| `reconciliation` | Worker check, read-only, that every verified engagement, reversal and confirmed redemption has exactly the ledger posting it should, and every posting has its record; issues are logged by record id | Done |
 | `reporting` | Dashboard numbers from rollups (event summaries already exist in `events`) | Planned |
 | `admin` | Approvals, emergency stop, audit | Planned |
 

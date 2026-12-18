@@ -14,4 +14,8 @@ const (
 	CheckSpendWithoutRedemption = "spend_without_redemption"
 	// A spend whose wallet debit differs from the redemption's amount.
 	CheckSpendMismatch = "spend_mismatch"
+	// A reversed engagement the ledger never reversed.
+	CheckUnpostedReversal = "unposted_reversal"
+	// A ledger reversal for an engagement that is not marked reversed.
+	CheckReversalWithoutEngagement = "reversal_without_engagement"
 )

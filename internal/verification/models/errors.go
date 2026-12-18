@@ -15,4 +15,12 @@ var (
 	ErrIdempotencyConflict   = errors.New("verification: engagement already completed with another idempotencyKey")
 	ErrDailyCapReached       = errors.New("verification: daily completion cap reached")
 	ErrBudgetExhausted       = errors.New("verification: the campaign's budget cannot pay this engagement")
+	ErrInvalidReversalReason = errors.New("verification: reason must be fraud, brand_refund or mistake")
+	ErrEngagementNotVerified = errors.New("verification: only a verified engagement can be reversed")
+	// ErrCreditsSpent means the user already spent or reserved the credits
+	// the engagement paid, so they cannot be taken back.
+	ErrCreditsSpent = errors.New("verification: the user already spent or reserved these credits")
+	// ErrReversalNotCovered means an account the payment went to no longer
+	// holds its share, for example a publisher that was already paid out.
+	ErrReversalNotCovered = errors.New("verification: an account this engagement paid no longer holds its share")
 )
