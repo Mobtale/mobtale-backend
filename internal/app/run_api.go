@@ -79,7 +79,7 @@ func RunAPI() int {
 		Redemptions:      redemptions,
 		Events:           NewEvents(pool, decisioning, verification, cfg),
 		PartnerConfigs:   NewPartnerConfigs(pool, tenancy, cfg),
-		Payouts:          NewPayouts(pool),
+		Payouts:          NewPayouts(pool, cfg.Admin),
 		Webhooks:         webhooks,
 		MinSDKVersion:    cfg.SDK.MinVersion,
 		CORS:             httpx.NewCORSPolicy(cfg.Browser.AllowedOrigins, cfg.Browser.PreflightMaxAge),

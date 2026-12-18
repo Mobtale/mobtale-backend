@@ -57,7 +57,7 @@ func TestCampaignsViewerOf(t *testing.T) {
 	}
 }
 
-func TestPayoutsPublisherOf(t *testing.T) {
+func TestDashboardPublisherOf(t *testing.T) {
 	for _, tt := range []struct {
 		actor  adminmodels.Actor
 		want   string
@@ -68,7 +68,7 @@ func TestPayoutsPublisherOf(t *testing.T) {
 		{brandActor, "", false},
 		{publisherNoID, "", false},
 	} {
-		if got, ok := payoutsPublisherOf(tt.actor); got != tt.want || ok != tt.wantOK {
+		if got, ok := dashboardPublisherOf(tt.actor); got != tt.want || ok != tt.wantOK {
 			t.Errorf("%s: got %q %v, want %q %v", tt.actor.ID, got, ok, tt.want, tt.wantOK)
 		}
 	}
@@ -83,7 +83,7 @@ func TestDashboardScopesNeedAnActor(t *testing.T) {
 	if _, ok := campaignsViewerFrom(ctx); ok {
 		t.Error("campaigns viewer without an actor")
 	}
-	if _, ok := payoutsPublisherFrom(ctx); ok {
-		t.Error("payouts publisher without an actor")
+	if _, ok := dashboardPublisherFrom(ctx); ok {
+		t.Error("dashboard publisher without an actor")
 	}
 }
