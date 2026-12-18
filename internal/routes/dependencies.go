@@ -10,6 +10,7 @@ import (
 	decisioningservices "github.com/Mobtale/mobtale-backend/internal/decisioning/services"
 	eventservices "github.com/Mobtale/mobtale-backend/internal/events/services"
 	partnerconfigservices "github.com/Mobtale/mobtale-backend/internal/partnerconfig/services"
+	payoutservices "github.com/Mobtale/mobtale-backend/internal/payouts/services"
 	"github.com/Mobtale/mobtale-backend/internal/platform/sdkclient"
 	redemptionservices "github.com/Mobtale/mobtale-backend/internal/redemption/services"
 	sessionservices "github.com/Mobtale/mobtale-backend/internal/session/services"
@@ -34,6 +35,7 @@ type Dependencies struct {
 	Redemptions    *redemptionservices.Redemptions
 	Events         *eventservices.Events
 	PartnerConfigs *partnerconfigservices.PartnerConfigs
+	Payouts        *payoutservices.Payouts
 	// Webhooks is nil when no webhook signing key is set; endpoints cannot be set then.
 	Webhooks      *webhookservices.Webhooks
 	MinSDKVersion sdkclient.Version

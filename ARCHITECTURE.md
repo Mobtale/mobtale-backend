@@ -66,6 +66,7 @@ internal/ledger/
 | `redemption` | Reserve credits against a partner order (orderRef is the idempotency key), confirm through the ledger or cancel; reservations expire on their own and the worker marks them | Done |
 | `partnerconfig` | `GET /v1/partner/config` for the SDK: the session's app placements and the publisher's blocked brands from tenancy; credit, caps, SDK floor, theme and cache time from config (one theme for all partners in the pilot) | Done |
 | `webhooks` | Signed outbox to partner backends: admin sets an endpoint per publisher and environment; the worker signs and sends with retries | Done |
+| `payouts` | Admin records money sent to a publisher by its transfer reference; moves what is owed (redeemed credits first, then revenue share) to settlement once per reference, never more than is owed; shows owed and paid out | Done |
 | `reconciliation` | Worker check, read-only, that every verified engagement, reversal and confirmed redemption has exactly the ledger posting it should, and every posting has its record; issues are logged by record id | Done |
 | `reporting` | Dashboard numbers from rollups (event summaries already exist in `events`) | Planned |
 | `admin` | Approvals, emergency stop, audit | Planned |
@@ -103,7 +104,7 @@ of the remainder:
 | Verified engagement | campaign_budget −1000, user_credits +400, publisher_payable +300, mobtale_revenue +300 |
 | Redeem | user_credits −400, redeemed_credits +400 |
 | Campaign ends with 12000 left | campaign_budget −12000, brand_cash +12000 |
-| Settle (monthly) | publisher_payable and redeemed_credits paid out to the publisher |
+| Pay out (admin records the transfer) | redeemed_credits then publisher_payable down, settlement up |
 
 Guarantees: entries sum to zero; one idempotency key moves money once;
 accounts lock in id order so concurrent posts cannot overdraw or deadlock;

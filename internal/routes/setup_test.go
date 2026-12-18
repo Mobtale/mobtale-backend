@@ -168,6 +168,7 @@ func buildTestServer(t *testing.T, adminToken string, sessionSettings sessionmod
 		Redemptions:      redemptions,
 		Events:           events,
 		PartnerConfigs:   app.NewPartnerConfigs(tenancy, partnerConfigTestConfig(cfg)),
+		Payouts:          app.NewPayouts(pool),
 		MinSDKVersion:    testMinSDKVersion,
 		Webhooks:         webhooks,
 	})
