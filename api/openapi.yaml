@@ -1131,6 +1131,82 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
 
+  /v1/admin/publishers/{publisherId}/payable:
+    get:
+      tags: [admin]
+      operationId: getPublisherPayable
+      summary: What Mobtale owes a publisher now and has paid it so far
+      description: |
+        Owed is what the publisher's users redeemed with it plus its share of
+        engagement prices, less what was paid out.
+      security:
+        - adminToken: []
+      parameters:
+        - $ref: "#/components/parameters/PublisherId"
+      responses:
+        "200":
+          description: The publisher's payable and paid out totals
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublisherPayable"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/publishers/{publisherId}/payouts:
+    post:
+      tags: [admin]
+      operationId: createPublisherPayout
+      summary: Record money sent to a publisher
+      description: |
+        Call this after the transfer has gone out. Posts one ledger
+        transaction into the publisher's settlement account, taken first out
+        of what its users redeemed and then out of its revenue share, which is
+        kept longest because a reversal takes its share back from there. `payoutRef` is
+        the transfer's own reference (a bank or UPI reference): sending the
+        same reference and amount again returns the first payout with 200;
+        the same reference with another amount is `IDEMPOTENCY_CONFLICT`. A
+        payout larger than what is owed now is `PAYOUT_EXCEEDS_PAYABLE` and
+        records nothing. Once the revenue share is paid out, an engagement's
+        payment can no longer be reversed (`REVERSAL_NOT_COVERED`).
+      security:
+        - adminToken: []
+      parameters:
+        - $ref: "#/components/parameters/PublisherId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePayoutRequest"
+      responses:
+        "201":
+          description: Recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublisherPayout"
+        "200":
+          description: Already recorded with this reference and amount
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublisherPayout"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
   /v1/admin/reports/events:
     get:
       tags: [admin]
@@ -1320,8 +1396,8 @@ components:
         The request clashes with current state, for example
         `DAILY_CAP_REACHED`, `BUDGET_EXHAUSTED`, `INSUFFICIENT_CREDITS`,
         `REDEMPTION_NOT_RESERVED`, `IDEMPOTENCY_CONFLICT`,
-        `CAMPAIGN_STATE_CONFLICT`, `ENGAGEMENT_NOT_VERIFIED` or
-        `REVERSAL_NOT_COVERED`
+        `CAMPAIGN_STATE_CONFLICT`, `ENGAGEMENT_NOT_VERIFIED`,
+        `REVERSAL_NOT_COVERED` or `PAYOUT_EXCEEDS_PAYABLE`
       content:
         application/json:
           schema:
@@ -1395,6 +1471,7 @@ components:
         - REDEMPTION_NOT_RESERVED
         - ENGAGEMENT_NOT_VERIFIED
         - REVERSAL_NOT_COVERED
+        - PAYOUT_EXCEEDS_PAYABLE
         - IDEMPOTENCY_CONFLICT
         - CAMPAIGN_STATE_CONFLICT
         - SDK_VERSION_UNSUPPORTED
@@ -1703,6 +1780,64 @@ components:
         reversedAt:
           type: string
           format: date-time
+
+    CreatePayoutRequest:
+      type: object
+      required: [payoutRef, amountPaise]
+      properties:
+        payoutRef:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: The transfer's own reference, such as a bank or UPI reference.
+        amountPaise:
+          type: integer
+          format: int64
+          minimum: 1
+
+    PublisherPayout:
+      type: object
+      required: [payoutId, publisherId, payoutRef, amountPaise, createdAt, owedPaise]
+      properties:
+        payoutId:
+          type: string
+        publisherId:
+          type: string
+        payoutRef:
+          type: string
+        amountPaise:
+          type: integer
+          format: int64
+        createdAt:
+          type: string
+          format: date-time
+        owedPaise:
+          type: integer
+          format: int64
+          description: What Mobtale still owes the publisher now.
+
+    PublisherPayable:
+      type: object
+      required: [publisherId, owedPaise, redeemedPaise, revenueSharePaise, paidOutPaise]
+      properties:
+        publisherId:
+          type: string
+        owedPaise:
+          type: integer
+          format: int64
+          description: What Mobtale owes the publisher now, redeemedPaise plus revenueSharePaise.
+        redeemedPaise:
+          type: integer
+          format: int64
+          description: What the publisher's users redeemed with it and is not yet paid out.
+        revenueSharePaise:
+          type: integer
+          format: int64
+          description: The publisher's share of engagement prices not yet paid out.
+        paidOutPaise:
+          type: integer
+          format: int64
+          description: Everything recorded as paid out so far.
 
     FundCampaignRequest:
       type: object

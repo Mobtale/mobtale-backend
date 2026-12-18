@@ -11,6 +11,7 @@ import (
 	eventhandlers "github.com/Mobtale/mobtale-backend/internal/events/handlers"
 	"github.com/Mobtale/mobtale-backend/internal/handlers"
 	partnerconfighandlers "github.com/Mobtale/mobtale-backend/internal/partnerconfig/handlers"
+	payouthandlers "github.com/Mobtale/mobtale-backend/internal/payouts/handlers"
 	"github.com/Mobtale/mobtale-backend/internal/platform/httpx"
 	redemptionhandlers "github.com/Mobtale/mobtale-backend/internal/redemption/handlers"
 	sessionhandlers "github.com/Mobtale/mobtale-backend/internal/session/handlers"
@@ -81,6 +82,10 @@ func Build(log *slog.Logger, deps Dependencies) http.Handler {
 			engagementAdmin := verificationhandlers.NewAdmin(deps.Verification, log, deps.MaxBodyBytes)
 			mux.Handle("POST /v1/admin/engagements/{engagementId}/reverse", adminOnly(engagementAdmin.Reverse))
 		}
+
+		payouts := payouthandlers.NewAdmin(deps.Payouts, log, deps.MaxBodyBytes)
+		mux.Handle("GET /v1/admin/publishers/{publisherId}/payable", adminOnly(payouts.Payable))
+		mux.Handle("POST /v1/admin/publishers/{publisherId}/payouts", adminOnly(payouts.Create))
 
 		reports := eventhandlers.NewReports(deps.Events, log)
 		mux.Handle("GET /v1/admin/reports/events", adminOnly(reports.Summaries))
