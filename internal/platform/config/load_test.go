@@ -266,6 +266,47 @@ func TestLoadReadsTheDeprecatedSDKVersion(t *testing.T) {
 	}
 }
 
+func TestLoadReadsPilotDefaults(t *testing.T) {
+	unsetEnv(t, "MOBTALE_PILOT_BASE_URL", "MOBTALE_PILOT_WEBHOOK_LISTEN_ADDR", "MOBTALE_PILOT_WEBHOOK_URL", "MOBTALE_PILOT_REQUEST_TIMEOUT",
+		"MOBTALE_PILOT_WAIT_TIMEOUT", "MOBTALE_PILOT_POLL_INTERVAL", "MOBTALE_PILOT_VIDEO_DURATION", "MOBTALE_PILOT_CREATIVE_BASE_URL", "MOBTALE_PILOT_PRICE_PAISE",
+		"MOBTALE_PILOT_REWARD_CREDITS", "MOBTALE_PILOT_FUND_PAISE", "MOBTALE_PILOT_REDEEM_CREDITS")
+	t.Setenv("MOBTALE_ENV_FILE", writeEnvFile(t, ""))
+	t.Setenv("MOBTALE_DATABASE_URL", "postgres://x")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := cfg.Pilot
+	if p.BaseURL != "http://localhost:8080" || p.WebhookListenAddr != "127.0.0.1:8099" || p.WebhookURL != "http://127.0.0.1:8099/webhooks" {
+		t.Fatalf("Pilot addresses = %+v, want the local API and a receiver on 127.0.0.1:8099", p)
+	}
+	if p.RequestTimeout != 10*time.Second || p.WaitTimeout != 6*time.Minute || p.PollInterval != time.Second || p.VideoDuration != 2*time.Second || p.CreativeBaseURL != "https://cdn.example.com/pilot" {
+		t.Fatalf("Pilot timings = %+v", p)
+	}
+	if p.PricePaise != 1000 || p.RewardCredits != 5 || p.FundPaise != 50000 || p.RedeemCredits != 3 {
+		t.Fatalf("Pilot amounts = %+v, want Rs 10 a gig, 5 credits, Rs 500 funded, 3 redeemed", p)
+	}
+}
+
+func TestLoadRejectsBadPilotAmounts(t *testing.T) {
+	for name, env := range map[string]map[string]string{
+		"redeem above reward": {"MOBTALE_PILOT_REWARD_CREDITS": "2", "MOBTALE_PILOT_REDEEM_CREDITS": "3"},
+		"fund below price":    {"MOBTALE_PILOT_PRICE_PAISE": "1000", "MOBTALE_PILOT_FUND_PAISE": "999"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv("MOBTALE_ENV_FILE", writeEnvFile(t, ""))
+			t.Setenv("MOBTALE_DATABASE_URL", "postgres://x")
+			for k, v := range env {
+				t.Setenv(k, v)
+			}
+			if _, err := Load(); !errors.Is(err, ErrPilotAmounts) {
+				t.Fatalf("err = %v, want ErrPilotAmounts", err)
+			}
+		})
+	}
+}
+
 func TestLoadReadsBrowserOrigins(t *testing.T) {
 	t.Setenv("MOBTALE_ENV_FILE", writeEnvFile(t, "MOBTALE_BROWSER_ALLOWED_ORIGINS=https://gigs.mobtale.com,https://gigs.dev.mobtale.com\nMOBTALE_BROWSER_PREFLIGHT_MAX_AGE=5m\n"))
 	unsetEnv(t, "MOBTALE_BROWSER_ALLOWED_ORIGINS", "MOBTALE_BROWSER_PREFLIGHT_MAX_AGE")

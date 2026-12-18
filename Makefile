@@ -3,7 +3,7 @@ SHELL := /bin/bash
 -include .env
 export
 
-.PHONY: help setup db-up db-down db-reset run worker test test-unit lint tidy build docker
+.PHONY: help setup db-up db-down db-reset run worker pilot test test-unit lint tidy build docker
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
@@ -28,6 +28,11 @@ run: ## Run the API on your machine (uses .env)
 worker: ## Run the background worker (uses .env)
 	go run ./cmd/worker
 
+# Needs `make run` and `make worker` running with the same .env, and the
+# MOBTALE_PILOT_* notes in .env.example followed.
+pilot: ## Play one gig end to end against the running API and worker
+	go run ./cmd/pilot
+
 # -p 1: packages share one test database, and the ledger tests empty the
 # ledger tables, so database tests run one package at a time.
 test: ## Run all tests, including the database-backed ledger tests
@@ -46,6 +51,7 @@ tidy: ## Tidy go.mod and go.sum
 build: ## Build both binaries into ./bin
 	go build -o bin/api ./cmd/api
 	go build -o bin/worker ./cmd/worker
+	go build -o bin/pilot ./cmd/pilot
 
 docker: ## Build the container image
 	docker build -t mobtale-backend .

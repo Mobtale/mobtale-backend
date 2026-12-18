@@ -40,6 +40,7 @@ var (
 	ErrWebhookLease            = errors.New("config: MOBTALE_WEBHOOK_LEASE must be longer than MOBTALE_WEBHOOK_TIMEOUT, or an event could be sent twice at once")
 	ErrWebhookRetryWaits       = errors.New("config: MOBTALE_WEBHOOK_RETRY_BASE must not be above MOBTALE_WEBHOOK_RETRY_MAX")
 	ErrEventRollupLookback     = errors.New("config: MOBTALE_EVENT_ROLLUP_LOOKBACK must be at least a day shorter than MOBTALE_EVENT_RETENTION, or rebuilt days would lose events already deleted")
+	ErrPilotAmounts            = errors.New("config: MOBTALE_PILOT_FUND_PAISE must be at least MOBTALE_PILOT_PRICE_PAISE, and MOBTALE_PILOT_REDEEM_CREDITS at most MOBTALE_PILOT_REWARD_CREDITS")
 )
 
 // Load reads .env (or the file named by MOBTALE_ENV_FILE), then the
@@ -154,6 +155,20 @@ func Load() (Config, error) {
 			SessionLimit:            r.int("MOBTALE_EVENTS_PER_SESSION_LIMIT", 600),
 			MaxSummaryDays:          r.int("MOBTALE_EVENT_SUMMARY_MAX_DAYS", 92),
 		},
+		Pilot: Pilot{
+			BaseURL:           r.string("MOBTALE_PILOT_BASE_URL", "http://localhost:8080"),
+			WebhookListenAddr: r.string("MOBTALE_PILOT_WEBHOOK_LISTEN_ADDR", "127.0.0.1:8099"),
+			WebhookURL:        r.string("MOBTALE_PILOT_WEBHOOK_URL", "http://127.0.0.1:8099/webhooks"),
+			RequestTimeout:    r.duration("MOBTALE_PILOT_REQUEST_TIMEOUT", 10*time.Second),
+			WaitTimeout:       r.duration("MOBTALE_PILOT_WAIT_TIMEOUT", 6*time.Minute),
+			PollInterval:      r.duration("MOBTALE_PILOT_POLL_INTERVAL", time.Second),
+			VideoDuration:     r.duration("MOBTALE_PILOT_VIDEO_DURATION", 2*time.Second),
+			CreativeBaseURL:   r.string("MOBTALE_PILOT_CREATIVE_BASE_URL", "https://cdn.example.com/pilot"),
+			PricePaise:        int64(r.int("MOBTALE_PILOT_PRICE_PAISE", 1000)),
+			RewardCredits:     int64(r.int("MOBTALE_PILOT_REWARD_CREDITS", 5)),
+			FundPaise:         int64(r.int("MOBTALE_PILOT_FUND_PAISE", 50000)),
+			RedeemCredits:     int64(r.int("MOBTALE_PILOT_REDEEM_CREDITS", 3)),
+		},
 		Worker: Worker{
 			LedgerIntegrityInterval:  r.duration("MOBTALE_LEDGER_INTEGRITY_INTERVAL", time.Hour),
 			SessionCleanupInterval:   r.duration("MOBTALE_SDK_SESSION_CLEANUP_INTERVAL", time.Hour),
@@ -235,6 +250,9 @@ func Load() (Config, error) {
 	// reached may start up to a day before now-lookback.
 	if cfg.Worker.EventRollupLookback+24*time.Hour >= cfg.Worker.EventRetention {
 		r.errs = append(r.errs, ErrEventRollupLookback)
+	}
+	if p := cfg.Pilot; p.FundPaise < p.PricePaise || p.RedeemCredits > p.RewardCredits {
+		r.errs = append(r.errs, ErrPilotAmounts)
 	}
 	if cfg.Database.URL == "" {
 		r.errs = append(r.errs, ErrMissingDatabaseURL)
