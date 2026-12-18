@@ -75,7 +75,7 @@ func RunAPI() int {
 		Credits:          credits,
 		Redemptions:      redemptions,
 		Events:           NewEvents(pool, decisioning, verification, cfg),
-		PartnerConfigs:   NewPartnerConfigs(tenancy, cfg),
+		PartnerConfigs:   NewPartnerConfigs(pool, tenancy, cfg),
 		Payouts:          NewPayouts(pool),
 		Webhooks:         webhooks,
 		MinSDKVersion:    cfg.SDK.MinVersion,

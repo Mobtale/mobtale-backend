@@ -12,13 +12,14 @@ import (
 
 // testWebhooks turns webhooks on with http:// endpoints allowed.
 var testWebhooks = config.Webhooks{
-	SigningKey:        "routes-test-webhook-signing-key-0123456789",
-	Timeout:           time.Second,
-	MaxAttempts:       3,
-	RetryBase:         time.Minute,
-	RetryMax:          time.Hour,
-	Lease:             time.Minute,
-	AllowInsecureURLs: true,
+	SigningKey:            "routes-test-webhook-signing-key-0123456789",
+	Timeout:               time.Second,
+	MaxAttempts:           3,
+	RetryBase:             time.Minute,
+	RetryMax:              time.Hour,
+	Lease:                 time.Minute,
+	AllowInsecureURLs:     true,
+	AllowPrivateAddresses: true,
 }
 
 // outboxTypes lists the event types waiting for that publisher, sorted by

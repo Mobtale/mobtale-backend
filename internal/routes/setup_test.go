@@ -78,24 +78,35 @@ func newTestServerWithSessions(t *testing.T, adminToken string, sessionSettings 
 // An empty signingKey builds the API the way it starts without one: no ad requests.
 func newTestServerWithOptions(t *testing.T, adminToken string, sessionSettings sessionmodels.Settings, signingKey string) *testServer {
 	t.Helper()
-	return buildTestServer(t, adminToken, sessionSettings, signingKey, 0, false)
+	return buildTestServer(t, adminToken, sessionSettings, signingKey, 0, nil)
 }
 
 // newTestServerWithMinWatch makes completions wait for that share of the
 // video (in basis points); the other servers accept them at once.
 func newTestServerWithMinWatch(t *testing.T, minWatchBasisPoints int) *testServer {
 	t.Helper()
-	return buildTestServer(t, testAdminToken, testSessions(), testSigningKey, minWatchBasisPoints, false)
+	return buildTestServer(t, testAdminToken, testSessions(), testSigningKey, minWatchBasisPoints, nil)
 }
 
 // newTestServerWithWebhooks turns webhooks on; the other servers leave them
 // off, so their tests write nothing to the outbox.
 func newTestServerWithWebhooks(t *testing.T) *testServer {
 	t.Helper()
-	return buildTestServer(t, testAdminToken, testSessions(), testSigningKey, 0, true)
+	return buildTestServer(t, testAdminToken, testSessions(), testSigningKey, 0, &testWebhooks)
 }
 
-func buildTestServer(t *testing.T, adminToken string, sessionSettings sessionmodels.Settings, signingKey string, minWatchBasisPoints int, webhooksOn bool) *testServer {
+// newTestServerWithStrictWebhooks turns webhooks on with production's URL
+// rules: https only, and no private or local addresses.
+func newTestServerWithStrictWebhooks(t *testing.T) *testServer {
+	t.Helper()
+	strict := testWebhooks
+	strict.AllowInsecureURLs = false
+	strict.AllowPrivateAddresses = false
+	return buildTestServer(t, testAdminToken, testSessions(), testSigningKey, 0, &strict)
+}
+
+// A nil webhookSettings leaves webhooks off.
+func buildTestServer(t *testing.T, adminToken string, sessionSettings sessionmodels.Settings, signingKey string, minWatchBasisPoints int, webhookSettings *config.Webhooks) *testServer {
 	t.Helper()
 	url := os.Getenv(testDatabaseURLEnv)
 	if url == "" {
@@ -111,7 +122,12 @@ func buildTestServer(t *testing.T, adminToken string, sessionSettings sessionmod
 		t.Fatal(err)
 	}
 	tenancy := tenancyservices.NewTenancy(pool)
-	campaigns := campaignservices.NewCampaigns(pool, ledgerservices.NewLedger(pool), tenancy, campaignmodels.Settings{
+	webhookConfig := config.Config{}
+	if webhookSettings != nil {
+		webhookConfig.Webhooks = *webhookSettings
+	}
+	webhooks := app.NewWebhooks(pool, webhookConfig)
+	campaigns := campaignservices.NewCampaigns(pool, ledgerservices.NewLedger(pool), tenancy, app.NewCampaignStopNotices(webhooks), campaignmodels.Settings{
 		CreditValuePaise: testCreditValuePaise,
 		DayLocation:      time.UTC,
 		PageSizeDefault:  testPageSizeDefault,
@@ -140,10 +156,6 @@ func buildTestServer(t *testing.T, adminToken string, sessionSettings sessionmod
 	}
 	sessions := sessionservices.NewSessions(pool, sessionSettings)
 	cfg.Redemption = config.Redemption{TTL: testRedemptionTTL}
-	if webhooksOn {
-		cfg.Webhooks = testWebhooks
-	}
-	webhooks := app.NewWebhooks(pool, cfg)
 	notices := app.NewWebhookNotices(webhooks, sessions)
 	credits, redemptions := app.NewWallet(pool, sessions, notices, cfg)
 	verification := app.NewVerification(pool, decisioning, campaigns, tenancy, credits, app.NewCreditReversals(pool, credits, redemptions), notices, cfg)
@@ -168,7 +180,7 @@ func buildTestServer(t *testing.T, adminToken string, sessionSettings sessionmod
 		Credits:          credits,
 		Redemptions:      redemptions,
 		Events:           events,
-		PartnerConfigs:   app.NewPartnerConfigs(tenancy, partnerConfigTestConfig(cfg)),
+		PartnerConfigs:   app.NewPartnerConfigs(pool, tenancy, partnerConfigTestConfig(cfg, webhookConfig.Webhooks)),
 		Payouts:          app.NewPayouts(pool),
 		MinSDKVersion:    testMinSDKVersion,
 		Webhooks:         webhooks,

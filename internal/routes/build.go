@@ -55,6 +55,11 @@ func Build(log *slog.Logger, deps Dependencies) http.Handler {
 	mux.Handle("POST /v1/redemptions", partner.RequireSecret(http.HandlerFunc(redemptions.Create)))
 	mux.Handle("POST /v1/redemptions/{redemptionId}/confirm", partner.RequireSecret(http.HandlerFunc(redemptions.Confirm)))
 	mux.Handle("POST /v1/redemptions/{redemptionId}/cancel", partner.RequireSecret(http.HandlerFunc(redemptions.Cancel)))
+	if deps.Webhooks != nil {
+		partnerWebhooks := webhookhandlers.NewPartner(deps.Webhooks, log, deps.MaxBodyBytes, webhookOwnerFrom)
+		mux.Handle("GET /v1/partner/webhook-endpoint", partner.RequireSecret(http.HandlerFunc(partnerWebhooks.Endpoint)))
+		mux.Handle("PUT /v1/partner/webhook-endpoint", partner.RequireSecret(http.HandlerFunc(partnerWebhooks.SetEndpoint)))
+	}
 	eventBatches := eventhandlers.NewBatches(deps.Events, log, deps.MaxBodyBytes, eventsRequesterFrom)
 	mux.Handle("POST /v1/events:batch", sdkOnly(deps.MinSDKVersion, sessions, http.HandlerFunc(eventBatches.Create)))
 

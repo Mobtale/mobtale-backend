@@ -68,7 +68,7 @@ func enqueue(t *testing.T, pool *pgxpool.Pool, w *services.Webhooks, e models.Ne
 func clock(at time.Time) func() time.Time { return func() time.Time { return at } }
 
 func TestSetEndpointChecksAndReplaces(t *testing.T) {
-	w, pool := newTestWebhooks(t, services.NewHTTPSender(), testSettings())
+	w, pool := newTestWebhooks(t, services.NewHTTPSender(true), testSettings())
 	ctx := context.Background()
 	publisherID := mustPublisher(t, pool)
 
@@ -107,7 +107,7 @@ func TestSetEndpointChecksAndReplaces(t *testing.T) {
 
 func TestDeliverSendsSignedEventsOnce(t *testing.T) {
 	p := newPartner(t, http.StatusOK)
-	w, pool := newTestWebhooks(t, services.NewHTTPSender(), testSettings())
+	w, pool := newTestWebhooks(t, services.NewHTTPSender(true), testSettings())
 	ctx := context.Background()
 	publisherID := mustPublisher(t, pool)
 	endpoint, err := w.SetEndpoint(ctx, publisherID, "live", p.server.URL+"/hooks", time.Now())
@@ -147,7 +147,7 @@ func TestDeliverSendsSignedEventsOnce(t *testing.T) {
 }
 
 func TestRolledBackChangeSendsNothing(t *testing.T) {
-	w, pool := newTestWebhooks(t, services.NewHTTPSender(), testSettings())
+	w, pool := newTestWebhooks(t, services.NewHTTPSender(true), testSettings())
 	publisherID := mustPublisher(t, pool)
 	failure := errors.New("the change failed")
 	err := pgx.BeginFunc(context.Background(), pool, func(tx pgx.Tx) error {
@@ -163,7 +163,7 @@ func TestRolledBackChangeSendsNothing(t *testing.T) {
 
 func TestFailedSendsRetryThenGiveUp(t *testing.T) {
 	p := newPartner(t, http.StatusInternalServerError)
-	w, pool := newTestWebhooks(t, services.NewHTTPSender(), testSettings())
+	w, pool := newTestWebhooks(t, services.NewHTTPSender(true), testSettings())
 	ctx := context.Background()
 	publisherID := mustPublisher(t, pool)
 	if _, err := w.SetEndpoint(ctx, publisherID, "live", p.server.URL, time.Now()); err != nil {
@@ -239,7 +239,7 @@ func TestEventsWithoutAnEndpointAreSkipped(t *testing.T) {
 
 func TestPendingEventsGoToTheNewEndpoint(t *testing.T) {
 	old, current := newPartner(t, http.StatusOK), newPartner(t, http.StatusOK)
-	w, pool := newTestWebhooks(t, services.NewHTTPSender(), testSettings())
+	w, pool := newTestWebhooks(t, services.NewHTTPSender(true), testSettings())
 	ctx := context.Background()
 	publisherID := mustPublisher(t, pool)
 	if _, err := w.SetEndpoint(ctx, publisherID, "live", old.server.URL, time.Now()); err != nil {

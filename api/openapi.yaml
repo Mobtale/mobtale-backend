@@ -549,6 +549,67 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
 
+  /v1/partner/webhook-endpoint:
+    get:
+      tags: [partner]
+      operationId: getPartnerWebhookEndpoint
+      summary: Where this partner's webhooks go
+      description: |
+        The publisher's endpoint for the API secret's environment, without its
+        signing secret. Every app of one publisher shares it. Only served when
+        webhooks are on; otherwise 404.
+      security:
+        - partnerSecret: []
+      responses:
+        "200":
+          description: The endpoint
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookEndpoint"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    put:
+      tags: [partner]
+      operationId: setPartnerWebhookEndpoint
+      summary: Point this partner's webhooks at a URL
+      description: |
+        Replaces the publisher's endpoint for the API secret's environment;
+        webhooks not yet sent go to the new URL. A new `signingSecret` is
+        shown in this response only, so the old one stops working. The URL
+        follows the same rules as the admin route. Only served when webhooks
+        are on; otherwise 404.
+      security:
+        - partnerSecret: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetPartnerWebhookEndpointRequest"
+      responses:
+        "200":
+          description: Endpoint set; `signingSecret` is shown only now
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedWebhookEndpoint"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
   /v1/dashboard/me:
     get:
       tags: [admin]
@@ -3134,7 +3195,39 @@ components:
           type: string
           format: uri
           maxLength: 2048
-          description: Must be https. No user info or fragment.
+          description: |
+            Must be https. No user info or fragment. The host must be public:
+            no private, loopback, link-local or other reserved address, and no
+            local name such as `localhost`, `*.internal` or a name with no
+            dot. Mobtale also checks the address it connects to on every
+            delivery, so a public name that resolves to a private address is
+            not sent to.
+
+    SetPartnerWebhookEndpointRequest:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
+          format: uri
+          maxLength: 2048
+          description: Same rules as `SetWebhookEndpointRequest.url`.
+
+    WebhookEndpoint:
+      type: object
+      required: [endpointId, publisherId, environment, url, createdAt]
+      properties:
+        endpointId:
+          type: string
+        publisherId:
+          type: string
+        environment:
+          $ref: "#/components/schemas/Environment"
+        url:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
 
     IssuedWebhookEndpoint:
       type: object
@@ -3161,6 +3254,15 @@ components:
         Body of every webhook sent to a partner backend. Headers:
         `X-Mobtale-Event-Id`, `X-Mobtale-Timestamp` (Unix seconds) and
         `X-Mobtale-Signature` (hex HMAC-SHA256).
+
+        `data` by type:
+        - `campaign.paused`: `campaignId`, `brandId`, `status` (`paused` or
+          `ended`), `placementIds` (this publisher's placements it was
+          serving) and `stoppedAt`. Sent to both environments, once per stop.
+        - `sdk.deprecated`: `appId`, `platform`, `sdkVersion`,
+          `deprecatedBelow` and `minSdkVersion`. Sent once per app,
+          environment, platform and SDK version, when that SDK fetches its
+          config, if a deprecation line is set.
       required: [eventId, type, createdAt, data]
       properties:
         eventId:

@@ -21,6 +21,10 @@ func (h *PartnerConfigs) Get(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, http.StatusInternalServerError, "INTERNAL", "unexpected error", false)
 		return
 	}
+	// A failed deprecation notice must not cost the partner its config.
+	if err := h.configs.NoteSDK(r.Context(), requester); err != nil {
+		h.log.Warn("sdk deprecation notice failed", "error", err, "request_id", httpx.RequestIDFrom(r.Context()))
+	}
 	w.Header().Set("Cache-Control", "private, max-age="+strconv.Itoa(int(config.CacheTTL.Seconds())))
 	httpx.WriteJSON(w, http.StatusOK, newPartnerConfigResponse(config))
 }

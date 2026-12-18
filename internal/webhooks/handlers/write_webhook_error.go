@@ -11,7 +11,7 @@ import (
 
 func writeWebhookError(w http.ResponseWriter, r *http.Request, log *slog.Logger, err error) {
 	switch {
-	case errors.Is(err, httpx.ErrInvalidJSON), errors.Is(err, models.ErrInvalidURL), errors.Is(err, models.ErrInvalidEnvironment):
+	case errors.Is(err, httpx.ErrInvalidJSON), errors.Is(err, models.ErrInvalidURL), errors.Is(err, models.ErrPrivateURL), errors.Is(err, models.ErrInvalidEnvironment):
 		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_REQUEST", err.Error(), false)
 	case errors.Is(err, models.ErrPublisherNotFound):
 		httpx.WriteError(w, r, http.StatusNotFound, "NOT_FOUND", err.Error(), false)

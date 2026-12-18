@@ -23,13 +23,14 @@ const (
 
 func testSettings() models.Settings {
 	return models.Settings{
-		SigningKey:        testSigningKey,
-		Timeout:           2 * time.Second,
-		MaxAttempts:       3,
-		RetryBase:         time.Minute,
-		RetryMax:          time.Hour,
-		Lease:             time.Minute,
-		AllowInsecureURLs: true,
+		SigningKey:            testSigningKey,
+		Timeout:               2 * time.Second,
+		MaxAttempts:           3,
+		RetryBase:             time.Minute,
+		RetryMax:              time.Hour,
+		Lease:                 time.Minute,
+		AllowInsecureURLs:     true,
+		AllowPrivateAddresses: true,
 	}
 }
 

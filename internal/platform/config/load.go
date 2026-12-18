@@ -31,6 +31,7 @@ var (
 	ErrPublisherShareRange     = errors.New("config: MOBTALE_PUBLISHER_SHARE_BASIS_POINTS must be 1 to 10000")
 	ErrMinWatchRange           = errors.New("config: MOBTALE_MIN_WATCH_BASIS_POINTS must be 1 to 10000")
 	ErrCreditHistoryPageSizes  = errors.New("config: MOBTALE_CREDIT_HISTORY_PAGE_SIZE_DEFAULT must not be above MOBTALE_CREDIT_HISTORY_PAGE_SIZE_MAX, which must be at most 100")
+	ErrSDKDeprecatedBelowMin   = errors.New("config: MOBTALE_SDK_DEPRECATED_BELOW must be newer than MOBTALE_SDK_MIN_VERSION, or empty")
 	ErrCreditExpiryDays        = errors.New("config: MOBTALE_CREDIT_EXPIRE_AFTER_DAYS must be 1 or more, or empty for credits that never expire")
 	ErrCreditIconURL           = errors.New("config: MOBTALE_CREDIT_ICON_URL must be an https:// URL when set")
 	ErrThemeMode               = errors.New("config: MOBTALE_THEME_MODE must be light, dark or system")
@@ -86,7 +87,8 @@ func Load() (Config, error) {
 			PerUserLimit: r.int("MOBTALE_SDK_SESSION_PER_USER_LIMIT", 10),
 		},
 		SDK: SDK{
-			MinVersion: r.version("MOBTALE_SDK_MIN_VERSION", "1.0.0"),
+			MinVersion:      r.version("MOBTALE_SDK_MIN_VERSION", "1.0.0"),
+			DeprecatedBelow: r.optionalVersion("MOBTALE_SDK_DEPRECATED_BELOW"),
 		},
 		Credits: Credits{
 			ValuePaise:                int64(r.int("MOBTALE_CREDIT_VALUE_PAISE", 100)),
@@ -116,13 +118,14 @@ func Load() (Config, error) {
 			},
 		},
 		Webhooks: Webhooks{
-			SigningKey:        r.string("MOBTALE_WEBHOOK_SIGNING_KEY", ""),
-			Timeout:           r.duration("MOBTALE_WEBHOOK_TIMEOUT", 10*time.Second),
-			MaxAttempts:       r.int("MOBTALE_WEBHOOK_MAX_ATTEMPTS", 12),
-			RetryBase:         r.duration("MOBTALE_WEBHOOK_RETRY_BASE", 30*time.Second),
-			RetryMax:          r.duration("MOBTALE_WEBHOOK_RETRY_MAX", 6*time.Hour),
-			Lease:             r.duration("MOBTALE_WEBHOOK_LEASE", time.Minute),
-			AllowInsecureURLs: r.bool("MOBTALE_WEBHOOK_ALLOW_INSECURE_URLS", false),
+			SigningKey:            r.string("MOBTALE_WEBHOOK_SIGNING_KEY", ""),
+			Timeout:               r.duration("MOBTALE_WEBHOOK_TIMEOUT", 10*time.Second),
+			MaxAttempts:           r.int("MOBTALE_WEBHOOK_MAX_ATTEMPTS", 12),
+			RetryBase:             r.duration("MOBTALE_WEBHOOK_RETRY_BASE", 30*time.Second),
+			RetryMax:              r.duration("MOBTALE_WEBHOOK_RETRY_MAX", 6*time.Hour),
+			Lease:                 r.duration("MOBTALE_WEBHOOK_LEASE", time.Minute),
+			AllowInsecureURLs:     r.bool("MOBTALE_WEBHOOK_ALLOW_INSECURE_URLS", false),
+			AllowPrivateAddresses: r.bool("MOBTALE_WEBHOOK_ALLOW_PRIVATE_ADDRESSES", false),
 		},
 		Campaigns: Campaigns{
 			DayLocation: r.location("MOBTALE_CAMPAIGN_DAY_TIMEZONE", "Asia/Kolkata"),
@@ -172,6 +175,9 @@ func Load() (Config, error) {
 			WebhookDeliveryInterval:  r.duration("MOBTALE_WEBHOOK_DELIVERY_INTERVAL", 5*time.Second),
 			WebhookDeliveryBatch:     r.int("MOBTALE_WEBHOOK_DELIVERY_BATCH", 50),
 		},
+	}
+	if below := cfg.SDK.DeprecatedBelow; below != nil && !cfg.SDK.MinVersion.Less(*below) {
+		r.errs = append(r.errs, ErrSDKDeprecatedBelowMin)
 	}
 	if cfg.Admin.PageSizeDefault > cfg.Admin.PageSizeMax {
 		r.errs = append(r.errs, ErrPageSizeDefaultAboveMax)

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Mobtale/mobtale-backend/internal/campaigns/models"
@@ -71,7 +72,7 @@ func newFixture(t *testing.T) fixture {
 		t.Fatal(err)
 	}
 	ledger := ledgerservices.NewLedger(pool)
-	campaigns := services.NewCampaigns(pool, ledger, tenancy, models.Settings{
+	campaigns := services.NewCampaigns(pool, ledger, tenancy, nil, models.Settings{
 		CreditValuePaise: testCreditValuePaise,
 		DayLocation:      time.UTC,
 		PageSizeDefault:  testPageSizeDefault,
@@ -160,4 +161,38 @@ func (f fixture) ledgerTransactions(t *testing.T, campaignID, kind string) int {
 		t.Fatal(err)
 	}
 	return n
+}
+
+// recordingNotifier keeps every stop it is told about.
+type recordingNotifier struct {
+	stops []models.StoppedCampaign
+	fail  error
+}
+
+func (n *recordingNotifier) CampaignStopped(_ context.Context, _ pgx.Tx, s models.StoppedCampaign) error {
+	if n.fail != nil {
+		return n.fail
+	}
+	n.stops = append(n.stops, s)
+	return nil
+}
+
+// withNotifier is the fixture's campaigns, telling n about every stop.
+func (f fixture) withNotifier(n models.StopNotifier) *services.Campaigns {
+	return services.NewCampaigns(f.pool, f.ledger, f.tenancy, n, models.Settings{
+		CreditValuePaise: testCreditValuePaise,
+		DayLocation:      time.UTC,
+		PageSizeDefault:  testPageSizeDefault,
+		PageSizeMax:      testPageSizeMax,
+	})
+}
+
+// publisherID is the publisher of the fixture's app.
+func (f fixture) publisherID(t *testing.T) string {
+	t.Helper()
+	var id string
+	if err := f.pool.QueryRow(context.Background(), `SELECT publisher_id FROM apps WHERE id = $1`, f.appID).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	return id
 }
