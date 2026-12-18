@@ -58,7 +58,7 @@ internal/ledger/
 | Module | Responsibility | Status |
 | --- | --- | --- |
 | `ledger` | Double-entry money: accounts, balanced idempotent transactions, integrity | Done |
-| `tenancy` | Brands, publishers, apps, placements, blocked brands, API credentials | Done |
+| `tenancy` | Brands, publishers, apps, placements, blocked brands, API credentials; admin lists of each (brands and publishers paged by id, credentials without secrets) | Done |
 | `session` | Partner secret → short-lived user session token | Done |
 | `campaigns` | Lifecycle, budgets (funded and refunded via ledger), daily budgets, schedules, creatives, admin list | Done |
 | `decisioning` | Eligibility filters (schedule, budgets, placement, daily pacing, blocked brands, user caps) + ranking, budget held by open deliveries, signed `delivery_id`, decision and delivery log, rate limit | Done (V0) |

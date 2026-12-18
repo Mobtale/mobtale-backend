@@ -35,7 +35,7 @@ func TestRequireSession(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	tenancy := tenancyservices.NewTenancy(pool)
+	tenancy := tenancyservices.NewTenancy(pool, tenancymodels.Settings{PageSizeDefault: 20, PageSizeMax: 100})
 	publisher, err := tenancy.CreatePublisher(ctx, "Middleware Publisher")
 	if err != nil {
 		t.Fatal(err)

@@ -40,7 +40,7 @@ func newTestPool(t *testing.T) *pgxpool.Pool {
 func mustPartner(t *testing.T, pool *pgxpool.Pool, environment string) models.Partner {
 	t.Helper()
 	ctx := context.Background()
-	tenancy := tenancyservices.NewTenancy(pool)
+	tenancy := tenancyservices.NewTenancy(pool, tenancymodels.Settings{PageSizeDefault: 20, PageSizeMax: 100})
 	publisher, err := tenancy.CreatePublisher(ctx, "Session Test Publisher")
 	if err != nil {
 		t.Fatal(err)
@@ -58,7 +58,7 @@ func mustPartner(t *testing.T, pool *pgxpool.Pool, environment string) models.Pa
 
 func revoke(t *testing.T, pool *pgxpool.Pool, credentialID string) {
 	t.Helper()
-	if _, err := tenancyservices.NewTenancy(pool).RevokeAPICredential(context.Background(), credentialID); err != nil {
+	if _, err := tenancyservices.NewTenancy(pool, tenancymodels.Settings{PageSizeDefault: 20, PageSizeMax: 100}).RevokeAPICredential(context.Background(), credentialID); err != nil {
 		t.Fatal(err)
 	}
 }

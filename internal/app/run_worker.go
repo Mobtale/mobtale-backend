@@ -14,7 +14,6 @@ import (
 	"github.com/Mobtale/mobtale-backend/internal/platform/logging"
 	sessionmodels "github.com/Mobtale/mobtale-backend/internal/session/models"
 	sessionservices "github.com/Mobtale/mobtale-backend/internal/session/services"
-	tenancyservices "github.com/Mobtale/mobtale-backend/internal/tenancy/services"
 )
 
 func RunWorker() int {
@@ -45,7 +44,7 @@ func RunWorker() int {
 	log.Info("worker started", "env", cfg.Env)
 	sessions := sessionservices.NewSessions(pool, sessionmodels.Settings{TTL: cfg.Session.TTL})
 	var wg sync.WaitGroup
-	tenancy := tenancyservices.NewTenancy(pool)
+	tenancy := newTenancy(pool, cfg)
 	campaigns := newCampaigns(pool, tenancy, cfg)
 	decisioning := newDecisioningService(pool, tenancy, campaigns, cfg)
 	events := NewEvents(pool, nil, nil, cfg)

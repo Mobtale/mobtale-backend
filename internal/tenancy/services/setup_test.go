@@ -32,7 +32,7 @@ func newTestTenancy(t *testing.T) (*services.Tenancy, *pgxpool.Pool) {
 	if err := db.Migrate(ctx, pool); err != nil {
 		t.Fatal(err)
 	}
-	return services.NewTenancy(pool), pool
+	return services.NewTenancy(pool, models.Settings{PageSizeDefault: 20, PageSizeMax: 100}), pool
 }
 
 func mustApp(t *testing.T, tenancy *services.Tenancy) models.App {
