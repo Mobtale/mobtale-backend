@@ -14,7 +14,6 @@ import (
 	"github.com/Mobtale/mobtale-backend/internal/routes"
 	sessionmodels "github.com/Mobtale/mobtale-backend/internal/session/models"
 	sessionservices "github.com/Mobtale/mobtale-backend/internal/session/services"
-	tenancyservices "github.com/Mobtale/mobtale-backend/internal/tenancy/services"
 )
 
 func RunAPI() int {
@@ -42,7 +41,7 @@ func RunAPI() int {
 		}
 	}
 
-	tenancy := tenancyservices.NewTenancy(pool)
+	tenancy := newTenancy(pool, cfg)
 	campaigns := newCampaigns(pool, tenancy, cfg)
 	decisioning := NewDecisioning(pool, tenancy, campaigns, cfg)
 	if decisioning == nil {

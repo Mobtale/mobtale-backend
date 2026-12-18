@@ -54,7 +54,7 @@ func newFixture(t *testing.T) fixture {
 		t.Fatal(err)
 	}
 
-	tenancy := tenancyservices.NewTenancy(pool)
+	tenancy := tenancyservices.NewTenancy(pool, tenancymodels.Settings{PageSizeDefault: 20, PageSizeMax: 100})
 	brand, err := tenancy.CreateBrand(ctx, "Campaign Test Brand")
 	if err != nil {
 		t.Fatal(err)

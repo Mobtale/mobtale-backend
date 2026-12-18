@@ -97,13 +97,18 @@ func Build(log *slog.Logger, deps Dependencies) http.Handler {
 
 		admin := tenancyhandlers.NewAdmin(deps.Tenancy, log, deps.MaxBodyBytes)
 		mux.Handle("POST /v1/admin/brands", adminOnly(admin.CreateBrand))
+		mux.Handle("GET /v1/admin/brands", adminOnly(admin.ListBrands))
 		mux.Handle("POST /v1/admin/publishers", adminOnly(admin.CreatePublisher))
+		mux.Handle("GET /v1/admin/publishers", adminOnly(admin.ListPublishers))
 		mux.Handle("POST /v1/admin/publishers/{publisherId}/apps", adminOnly(admin.CreateApp))
+		mux.Handle("GET /v1/admin/publishers/{publisherId}/apps", adminOnly(admin.ListPublisherApps))
 		mux.Handle("GET /v1/admin/publishers/{publisherId}/blocked-brands", adminOnly(admin.ListBlockedBrands))
 		mux.Handle("PUT /v1/admin/publishers/{publisherId}/blocked-brands/{brandId}", adminOnly(admin.BlockBrand))
 		mux.Handle("DELETE /v1/admin/publishers/{publisherId}/blocked-brands/{brandId}", adminOnly(admin.UnblockBrand))
 		mux.Handle("POST /v1/admin/apps/{appId}/placements", adminOnly(admin.CreatePlacement))
+		mux.Handle("GET /v1/admin/apps/{appId}/placements", adminOnly(admin.ListAppPlacements))
 		mux.Handle("POST /v1/admin/apps/{appId}/api-credentials", adminOnly(admin.IssueAPICredential))
+		mux.Handle("GET /v1/admin/apps/{appId}/api-credentials", adminOnly(admin.ListAppCredentials))
 		mux.Handle("POST /v1/admin/api-credentials/{credentialId}/revoke", adminOnly(admin.RevokeAPICredential))
 
 		campaigns := campaignhandlers.NewAdmin(deps.Campaigns, log, deps.MaxBodyBytes)

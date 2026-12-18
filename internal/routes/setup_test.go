@@ -30,6 +30,7 @@ import (
 	"github.com/Mobtale/mobtale-backend/internal/routes"
 	sessionmodels "github.com/Mobtale/mobtale-backend/internal/session/models"
 	sessionservices "github.com/Mobtale/mobtale-backend/internal/session/services"
+	tenancymodels "github.com/Mobtale/mobtale-backend/internal/tenancy/models"
 	tenancyservices "github.com/Mobtale/mobtale-backend/internal/tenancy/services"
 )
 
@@ -121,7 +122,7 @@ func buildTestServer(t *testing.T, adminToken string, sessionSettings sessionmod
 	if err := db.Migrate(ctx, pool); err != nil {
 		t.Fatal(err)
 	}
-	tenancy := tenancyservices.NewTenancy(pool)
+	tenancy := tenancyservices.NewTenancy(pool, tenancymodels.Settings{PageSizeDefault: 20, PageSizeMax: 100})
 	webhookConfig := config.Config{}
 	if webhookSettings != nil {
 		webhookConfig.Webhooks = *webhookSettings

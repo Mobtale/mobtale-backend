@@ -41,7 +41,8 @@ credit type, one redemption path.
    `POST /v1/redemptions`, `POST /v1/redemptions/{id}/confirm|cancel`,
    `POST /v1/events:batch`
 2. Done: `tenancy` (brands, publishers, apps, placements, hashed API secrets,
-   `/v1/admin` setup routes behind `MOBTALE_ADMIN_TOKEN`). Dashboard users and
+   `/v1/admin` setup routes behind `MOBTALE_ADMIN_TOKEN`, and GET lists of each
+   for the dashboard; credential lists never show secrets). Dashboard users and
    roles come with `admin`.
 3. Done: `session` (`POST /v1/sdk/sessions`, partner users per publisher and
    environment, hashed tokens, per-app and per-user rate limits, worker

@@ -101,3 +101,40 @@ func TestAdminRejectsBadInputWithContractErrors(t *testing.T) {
 		})
 	}
 }
+
+func TestAdminListsTenantsWithoutSecrets(t *testing.T) {
+	s := newTestServer(t, testAdminToken)
+	brandID := s.mustCreate("/v1/admin/brands", `{"name":"Listed Brand"}`, "brandId")
+	publisherID := s.mustCreate("/v1/admin/publishers", `{"name":"Listed Publisher"}`, "publisherId")
+	appID := s.mustCreate("/v1/admin/publishers/"+publisherID+"/apps", `{"name":"Listed App","platform":"web"}`, "appId")
+	placementID := s.mustCreate("/v1/admin/apps/"+appID+"/placements", `{"name":"Earn tab","gigTypes":["video_poll"]}`, "placementId")
+	credentialID := s.mustCreate("/v1/admin/apps/"+appID+"/api-credentials", `{"environment":"sandbox"}`, "credentialId")
+
+	for path, wantID := range map[string]string{"/v1/admin/brands": brandID, "/v1/admin/publishers": publisherID} {
+		if !s.listedOnSomePage(path, wantID) {
+			t.Fatalf("%s never listed %s", path, wantID)
+		}
+	}
+
+	apps := s.do(http.MethodGet, "/v1/admin/publishers/"+publisherID+"/apps", testAdminToken, "")
+	if apps.Status != http.StatusOK || onlyItemID(apps, "appId") != appID {
+		t.Fatalf("apps: %d %v", apps.Status, apps.Body)
+	}
+	placements := s.do(http.MethodGet, "/v1/admin/apps/"+appID+"/placements", testAdminToken, "")
+	if placements.Status != http.StatusOK || onlyItemID(placements, "placementId") != placementID {
+		t.Fatalf("placements: %d %v", placements.Status, placements.Body)
+	}
+	credentials := s.do(http.MethodGet, "/v1/admin/apps/"+appID+"/api-credentials", testAdminToken, "")
+	if credentials.Status != http.StatusOK || onlyItemID(credentials, "credentialId") != credentialID {
+		t.Fatalf("credentials: %d %v", credentials.Status, credentials.Body)
+	}
+	if _, leaked := credentials.Body["items"].([]any)[0].(map[string]any)["secret"]; leaked {
+		t.Fatal("credential list returned a secret")
+	}
+
+	wantError(t, s.do(http.MethodGet, "/v1/admin/publishers/pub_missing/apps", testAdminToken, ""), http.StatusNotFound, "NOT_FOUND")
+	wantError(t, s.do(http.MethodGet, "/v1/admin/apps/app_missing/placements", testAdminToken, ""), http.StatusNotFound, "NOT_FOUND")
+	wantError(t, s.do(http.MethodGet, "/v1/admin/apps/app_missing/api-credentials", testAdminToken, ""), http.StatusNotFound, "NOT_FOUND")
+	wantError(t, s.do(http.MethodGet, "/v1/admin/brands?limit=0", testAdminToken, ""), http.StatusBadRequest, "INVALID_REQUEST")
+	wantError(t, s.do(http.MethodGet, "/v1/admin/publishers", "", ""), http.StatusUnauthorized, "INVALID_ADMIN_TOKEN")
+}

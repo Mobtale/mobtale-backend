@@ -58,7 +58,7 @@ func newFixture(t *testing.T) fixture {
 		t.Fatal(err)
 	}
 
-	tenancy := tenancyservices.NewTenancy(pool)
+	tenancy := tenancyservices.NewTenancy(pool, tenancymodels.Settings{PageSizeDefault: 20, PageSizeMax: 100})
 	brand := must(tenancy.CreateBrand(ctx, "Mango Fizz"))(t)
 	publisher := must(tenancy.CreatePublisher(ctx, "Shoply"))(t)
 	application := must(tenancy.CreateApp(ctx, publisher.ID, "Shoply Android", tenancymodels.PlatformAndroid))(t)
