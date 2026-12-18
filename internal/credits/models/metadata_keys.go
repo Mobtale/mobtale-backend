@@ -7,4 +7,6 @@ const (
 	MetadataBrandName    = "brand_name"
 	MetadataOrderRef     = "order_ref"
 	MetadataRedemptionID = "redemption_id"
+	// MetadataExpiredBefore is the time before which earned credits expired.
+	MetadataExpiredBefore = "expired_before"
 )

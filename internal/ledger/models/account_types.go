@@ -1,10 +1,13 @@
 package models
 
 const (
-	AccountBrandCash        = "brand_cash"
-	AccountCampaignBudget   = "campaign_budget"
-	AccountUserCredits      = "user_credits"
-	AccountRedeemedCredits  = "redeemed_credits"
+	AccountBrandCash       = "brand_cash"
+	AccountCampaignBudget  = "campaign_budget"
+	AccountUserCredits     = "user_credits"
+	AccountRedeemedCredits = "redeemed_credits"
+	// AccountExpiredCredits holds the value of a publisher's live credits that
+	// expired unspent, until it is settled to whoever keeps it.
+	AccountExpiredCredits   = "expired_credits"
 	AccountPublisherPayable = "publisher_payable"
 	AccountMobtaleRevenue   = "mobtale_revenue"
 	AccountSettlement       = "settlement"

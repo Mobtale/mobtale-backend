@@ -31,6 +31,7 @@ var (
 	ErrPublisherShareRange     = errors.New("config: MOBTALE_PUBLISHER_SHARE_BASIS_POINTS must be 1 to 10000")
 	ErrMinWatchRange           = errors.New("config: MOBTALE_MIN_WATCH_BASIS_POINTS must be 1 to 10000")
 	ErrCreditHistoryPageSizes  = errors.New("config: MOBTALE_CREDIT_HISTORY_PAGE_SIZE_DEFAULT must not be above MOBTALE_CREDIT_HISTORY_PAGE_SIZE_MAX, which must be at most 100")
+	ErrCreditExpiryDays        = errors.New("config: MOBTALE_CREDIT_EXPIRE_AFTER_DAYS must be 1 or more, or empty for credits that never expire")
 	ErrCreditIconURL           = errors.New("config: MOBTALE_CREDIT_ICON_URL must be an https:// URL when set")
 	ErrThemeMode               = errors.New("config: MOBTALE_THEME_MODE must be light, dark or system")
 	ErrThemeColor              = errors.New("config: MOBTALE_THEME_PRIMARY_COLOR, MOBTALE_THEME_BACKGROUND_COLOR and MOBTALE_THEME_TEXT_COLOR must each be like #1A2B3C, or empty")
@@ -94,6 +95,7 @@ func Load() (Config, error) {
 			PublisherShareBasisPoints: r.int("MOBTALE_PUBLISHER_SHARE_BASIS_POINTS", 5000),
 			HistoryPageSizeDefault:    r.int("MOBTALE_CREDIT_HISTORY_PAGE_SIZE_DEFAULT", 20),
 			HistoryPageSizeMax:        r.int("MOBTALE_CREDIT_HISTORY_PAGE_SIZE_MAX", 100),
+			ExpireAfterDays:           r.optionalCount("MOBTALE_CREDIT_EXPIRE_AFTER_DAYS"),
 		},
 		Verification: Verification{
 			StartTokenTTL:       r.duration("MOBTALE_START_TOKEN_TTL", 24*time.Hour),
@@ -162,6 +164,8 @@ func Load() (Config, error) {
 			EventRollupLookback:      r.duration("MOBTALE_EVENT_ROLLUP_LOOKBACK", 24*time.Hour),
 			RedemptionExpiryInterval: r.duration("MOBTALE_REDEMPTION_EXPIRY_INTERVAL", time.Minute),
 			RedemptionExpiryBatch:    r.int("MOBTALE_REDEMPTION_EXPIRY_BATCH", 500),
+			CreditExpiryInterval:     r.duration("MOBTALE_CREDIT_EXPIRY_INTERVAL", time.Hour),
+			CreditExpiryBatch:        r.int("MOBTALE_CREDIT_EXPIRY_BATCH", 500),
 			WebhookDeliveryInterval:  r.duration("MOBTALE_WEBHOOK_DELIVERY_INTERVAL", 5*time.Second),
 			WebhookDeliveryBatch:     r.int("MOBTALE_WEBHOOK_DELIVERY_BATCH", 50),
 		},
@@ -177,6 +181,9 @@ func Load() (Config, error) {
 	}
 	if key := cfg.Decisioning.SigningKey; key != "" && len(key) < minSigningKeyLength {
 		r.errs = append(r.errs, ErrSigningKeyTooShort)
+	}
+	if days := cfg.Credits.ExpireAfterDays; days != nil && *days == 0 {
+		r.errs = append(r.errs, ErrCreditExpiryDays)
 	}
 	if cfg.Credits.PublisherShareBasisPoints > fullBasisPoints {
 		r.errs = append(r.errs, ErrPublisherShareRange)

@@ -51,6 +51,15 @@ func RunWorker() int {
 	events := NewEvents(pool, nil, nil, cfg)
 	_, redemptions := NewWallet(pool, sessions, nil, cfg)
 	webhooks := NewWebhooks(pool, cfg)
+	if expiry := NewCreditExpiry(pool, sessions, redemptions, cfg); expiry != nil {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			jobs.RunCreditExpiry(ctx, log, expiry, cfg.Worker.CreditExpiryInterval, cfg.Worker.CreditExpiryBatch)
+		}()
+	} else {
+		log.Info("MOBTALE_CREDIT_EXPIRE_AFTER_DAYS is not set, so credits never expire")
+	}
 	wg.Add(7)
 	if webhooks != nil {
 		wg.Add(1)
