@@ -265,3 +265,31 @@ func TestLoadReadsTheDeprecatedSDKVersion(t *testing.T) {
 		t.Fatalf("not a version: %v", err)
 	}
 }
+
+func TestLoadReadsBrowserOrigins(t *testing.T) {
+	t.Setenv("MOBTALE_ENV_FILE", writeEnvFile(t, "MOBTALE_BROWSER_ALLOWED_ORIGINS=https://gigs.mobtale.com,https://gigs.dev.mobtale.com\nMOBTALE_BROWSER_PREFLIGHT_MAX_AGE=5m\n"))
+	unsetEnv(t, "MOBTALE_BROWSER_ALLOWED_ORIGINS", "MOBTALE_BROWSER_PREFLIGHT_MAX_AGE")
+	t.Setenv("MOBTALE_DATABASE_URL", "postgres://x")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.Browser.AllowedOrigins) != 2 || cfg.Browser.PreflightMaxAge != 5*time.Minute {
+		t.Fatalf("browser = %+v", cfg.Browser)
+	}
+}
+
+func TestLoadKeepsBrowserAccessOffByDefault(t *testing.T) {
+	t.Setenv("MOBTALE_ENV_FILE", writeEnvFile(t, ""))
+	unsetEnv(t, "MOBTALE_BROWSER_ALLOWED_ORIGINS", "MOBTALE_BROWSER_PREFLIGHT_MAX_AGE")
+	t.Setenv("MOBTALE_DATABASE_URL", "postgres://x")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Browser.AllowedOrigins != nil || cfg.Browser.PreflightMaxAge != 10*time.Minute {
+		t.Fatalf("browser = %+v, want off with a 10m preflight", cfg.Browser)
+	}
+}

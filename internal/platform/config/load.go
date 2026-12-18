@@ -69,6 +69,10 @@ func Load() (Config, error) {
 			ReadinessTimeout:  r.duration("MOBTALE_HTTP_READINESS_TIMEOUT", 2*time.Second),
 			MaxBodyBytes:      int64(r.int("MOBTALE_HTTP_MAX_BODY_BYTES", 1<<20)),
 		},
+		Browser: Browser{
+			AllowedOrigins:  r.origins("MOBTALE_BROWSER_ALLOWED_ORIGINS"),
+			PreflightMaxAge: r.duration("MOBTALE_BROWSER_PREFLIGHT_MAX_AGE", 10*time.Minute),
+		},
 		Database: Database{
 			URL:             r.string("MOBTALE_DATABASE_URL", ""),
 			MaxConns:        int32(r.int("MOBTALE_DB_MAX_CONNS", 20)),
