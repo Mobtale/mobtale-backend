@@ -68,6 +68,9 @@ func TestLoadReadsEnvFile(t *testing.T) {
 	if cfg.Credits.ExpireAfterDays != nil || w.CreditExpiryInterval != time.Hour || w.CreditExpiryBatch != 500 {
 		t.Fatalf("credit expiry after %v days, every %v in batches of %d; want off, hourly, 500", cfg.Credits.ExpireAfterDays, w.CreditExpiryInterval, w.CreditExpiryBatch)
 	}
+	if w.ReconciliationInterval != time.Hour || w.ReconciliationLookback != 48*time.Hour || w.ReconciliationMaxIssues != 100 {
+		t.Fatalf("reconciliation every %v over %v, %d issues a check; want hourly over 48h, 100", w.ReconciliationInterval, w.ReconciliationLookback, w.ReconciliationMaxIssues)
+	}
 	if p := cfg.PartnerConfig; p.CacheTTL != 5*time.Minute || p.Theme.Mode != "system" || p.Theme.PrimaryColor != "" || p.Theme.FontFamily != "" || p.Theme.CornerRadiusPx != nil {
 		t.Fatalf("PartnerConfig = %+v, want a 5m cache and the SDK's own theme in system mode", p)
 	}
