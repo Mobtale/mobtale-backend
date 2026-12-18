@@ -573,6 +573,164 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
 
+  /v1/dashboard/campaigns:
+    get:
+      tags: [admin]
+      operationId: listDashboardCampaigns
+      summary: The campaigns a brand or super admin may see, newest first
+      description: |
+        A brand user sees only its own brand's campaigns, each with its
+        budget and spend; `brandId` is ignored for it. A super admin sees
+        every brand's and may pick one with `brandId`. Publisher users get
+        `FORBIDDEN`.
+      security:
+        - adminToken: []
+      parameters:
+        - name: brandId
+          in: query
+          description: Super admins only; a brand user always gets its own brand.
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/CampaignStatus"
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: cursor
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: One page of campaigns
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminCampaignPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/dashboard/reports/events:
+    get:
+      tags: [admin]
+      operationId: getDashboardEventSummaries
+      summary: Daily event summaries, limited to what the caller's role may see
+      description: |
+        The same rows as `GET /v1/admin/reports/events`, scoped by the
+        caller's role. A brand user gets only the rows of its own campaigns,
+        so events with no campaign, such as `sdk_initialized`, never show.
+        A publisher user gets only its own apps' rows. Neither can widen its
+        scope with `brandId` or `publisherId`: the caller's own brand or
+        publisher replaces them. A super admin sees every row and may use
+        both.
+
+        The worker rebuilds the rows every few minutes (5 unless
+        configured). `users` and `sessions` are distinct within the row's
+        day, so they cannot be summed across days or rows.
+      security:
+        - adminToken: []
+      parameters:
+        - $ref: "#/components/parameters/SummaryFrom"
+        - $ref: "#/components/parameters/SummaryTo"
+        - $ref: "#/components/parameters/SummaryBrandId"
+        - $ref: "#/components/parameters/SummaryPublisherId"
+        - $ref: "#/components/parameters/SummaryAppId"
+        - $ref: "#/components/parameters/SummaryCampaignId"
+        - $ref: "#/components/parameters/SummaryEnvironment"
+      responses:
+        "200":
+          description: The summaries the caller may see, possibly none
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventSummaries"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/dashboard/reports/events/export:
+    get:
+      tags: [admin]
+      operationId: exportDashboardEventSummaries
+      summary: The caller's daily event summaries as a CSV file
+      description: |
+        The same rows, scope and filters as `GET /v1/dashboard/reports/events`,
+        as a CSV file named `events-<from>-<to>.csv`. The first line names
+        the columns: `day,publisherId,appId,environment,campaignId,name,events,users,sessions`.
+        `campaignId` is empty for events with no campaign. Errors are JSON,
+        as on every other route.
+      security:
+        - adminToken: []
+      parameters:
+        - $ref: "#/components/parameters/SummaryFrom"
+        - $ref: "#/components/parameters/SummaryTo"
+        - $ref: "#/components/parameters/SummaryBrandId"
+        - $ref: "#/components/parameters/SummaryPublisherId"
+        - $ref: "#/components/parameters/SummaryAppId"
+        - $ref: "#/components/parameters/SummaryCampaignId"
+        - $ref: "#/components/parameters/SummaryEnvironment"
+      responses:
+        "200":
+          description: The summaries as CSV, a header line and one line per row
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+          content:
+            text/csv:
+              schema:
+                type: string
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/dashboard/earnings:
+    get:
+      tags: [admin]
+      operationId: getDashboardEarnings
+      summary: What Mobtale owes the caller's publisher and has paid it
+      description: |
+        Publisher users only, for their own publisher; the same figures as
+        `GET /v1/admin/publishers/{publisherId}/payable`. Other roles get
+        `FORBIDDEN`; a super admin uses the admin route instead.
+      security:
+        - adminToken: []
+      responses:
+        "200":
+          description: The publisher's earnings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublisherPayable"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
   /v1/admin/dashboard-users:
     post:
       tags: [admin]
@@ -1550,6 +1708,7 @@ paths:
 
         `campaignId` is set only for events linked to one of that campaign's
         deliveries; other events, such as `sdk_initialized`, have none.
+        `brandId` keeps only the rows of that brand's campaigns.
         `users` and `sessions` are distinct within the row's day, so they
         cannot be summed across days or rows. Summaries outlive the raw
         events, which are deleted after the retention period.
@@ -1560,34 +1719,13 @@ paths:
       security:
         - adminToken: []
       parameters:
-        - name: from
-          in: query
-          required: true
-          schema:
-            type: string
-            format: date
-        - name: to
-          in: query
-          required: true
-          schema:
-            type: string
-            format: date
-        - name: publisherId
-          in: query
-          schema:
-            type: string
-        - name: appId
-          in: query
-          schema:
-            type: string
-        - name: campaignId
-          in: query
-          schema:
-            type: string
-        - name: environment
-          in: query
-          schema:
-            $ref: "#/components/schemas/Environment"
+        - $ref: "#/components/parameters/SummaryFrom"
+        - $ref: "#/components/parameters/SummaryTo"
+        - $ref: "#/components/parameters/SummaryBrandId"
+        - $ref: "#/components/parameters/SummaryPublisherId"
+        - $ref: "#/components/parameters/SummaryAppId"
+        - $ref: "#/components/parameters/SummaryCampaignId"
+        - $ref: "#/components/parameters/SummaryEnvironment"
       responses:
         "200":
           description: The summaries for the range, possibly none
@@ -1622,6 +1760,48 @@ components:
       description: Session token from `POST /v1/sdk/sessions`, valid about 15 minutes.
 
   parameters:
+    SummaryFrom:
+      name: from
+      in: query
+      required: true
+      description: First day, included, in the business time zone.
+      schema:
+        type: string
+        format: date
+    SummaryTo:
+      name: to
+      in: query
+      required: true
+      description: Last day, included. The range may span at most the server's limit (92 days unless configured).
+      schema:
+        type: string
+        format: date
+    SummaryBrandId:
+      name: brandId
+      in: query
+      description: Only the rows of this brand's campaigns.
+      schema:
+        type: string
+    SummaryPublisherId:
+      name: publisherId
+      in: query
+      schema:
+        type: string
+    SummaryAppId:
+      name: appId
+      in: query
+      schema:
+        type: string
+    SummaryCampaignId:
+      name: campaignId
+      in: query
+      schema:
+        type: string
+    SummaryEnvironment:
+      name: environment
+      in: query
+      schema:
+        $ref: "#/components/schemas/Environment"
     PublisherId:
       name: publisherId
       in: path

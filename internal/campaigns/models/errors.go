@@ -20,5 +20,6 @@ var (
 	ErrUnknownAction      = errors.New("campaigns: unknown lifecycle action")
 	ErrInvalidDailyBudget = errors.New("campaigns: dailyBudgetPaise must be at least the price of one engagement")
 	ErrPlacementGigType   = errors.New("campaigns: a placement does not accept this campaign's gig type")
+	ErrInvalidLimit       = errors.New("campaigns: limit must be a whole number of 1 or more")
 	ErrInvalidListFilter  = errors.New("campaigns: status must be draft, active, paused or ended, and the cursor must come from a previous page")
 )
