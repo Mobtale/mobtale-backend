@@ -39,4 +39,57 @@ jobs:
       - name: Test
         run: go test -race -count=1 -p 1 ./...
       - name: Build
-        run: go build -o bin/ ./cmd/api ./cmd/worker
+        run: go build -o bin/ ./cmd/api ./cmd/worker ./cmd/pilot
+
+  # Starts the real API and worker on a fresh database and plays one gig from
+  # seeding to payout with cmd/pilot. Every key here is a throwaway for CI.
+  pilot:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: mobtale
+          POSTGRES_PASSWORD: mobtale
+          POSTGRES_DB: mobtale
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U mobtale"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      MOBTALE_ENV: ci
+      MOBTALE_DATABASE_URL: postgres://mobtale:mobtale@localhost:5432/mobtale?sslmode=disable
+      MOBTALE_HTTP_ADDR: 127.0.0.1:8080
+      MOBTALE_ADMIN_TOKEN: ci-pilot-admin-token-not-a-secret
+      MOBTALE_DELIVERY_SIGNING_KEY: ci-pilot-delivery-key-not-a-secret-0123456789
+      MOBTALE_WEBHOOK_SIGNING_KEY: ci-pilot-webhook-key-not-a-secret-0123456789
+      MOBTALE_WEBHOOK_ALLOW_INSECURE_URLS: "true"
+      MOBTALE_WEBHOOK_ALLOW_PRIVATE_ADDRESSES: "true"
+      MOBTALE_WEBHOOK_DELIVERY_INTERVAL: 1s
+      MOBTALE_EVENT_ROLLUP_INTERVAL: 2s
+      MOBTALE_PILOT_BASE_URL: http://127.0.0.1:8080
+      MOBTALE_PILOT_WAIT_TIMEOUT: 60s
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+      - name: Modules
+        run: go mod tidy
+      - name: Build
+        run: go build -o bin/ ./cmd/api ./cmd/worker ./cmd/pilot
+      - name: Start the API and worker
+        run: |
+          nohup bin/api > api.log 2>&1 &
+          for _ in $(seq 1 30); do curl -fsS http://127.0.0.1:8080/readyz && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8080/readyz
+          nohup bin/worker > worker.log 2>&1 &
+      - name: Pilot
+        run: bin/pilot
+      - name: API and worker logs
+        if: always()
+        run: |
+          echo "--- api"; cat api.log
+          echo "--- worker"; cat worker.log

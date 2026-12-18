@@ -25,11 +25,13 @@ Dashboards (Next.js) ──────────────┘              
 ```
 cmd/api/main.go            one line: os.Exit(app.RunAPI())
 cmd/worker/main.go         one line: os.Exit(app.RunWorker())
+cmd/pilot/main.go          one line: os.Exit(app.RunPilot()); one gig end to end
 internal/
   app/                     process wiring: config, db, server, shutdown
   routes/                  every HTTP route registered here
   handlers/                cross-cutting handlers (health)
   jobs/                    worker jobs
+  pilot/                   the run-through `make pilot` plays against a live API
   ledger/                  module (see below)
   <module>/                tenancy, session, campaigns, decisioning, events,
                            verification, credits, redemption, webhooks,

@@ -19,4 +19,5 @@ type Config struct {
 	Campaigns     Campaigns
 	Decisioning   Decisioning
 	Events        Events
+	Pilot         Pilot
 }
