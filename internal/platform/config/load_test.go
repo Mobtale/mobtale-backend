@@ -11,7 +11,9 @@ func TestLoadReadsEnvFile(t *testing.T) {
 	unsetEnv(t, "MOBTALE_DATABASE_URL", "MOBTALE_HTTP_READ_TIMEOUT", "MOBTALE_ADMIN_TOKEN", "MOBTALE_SDK_SESSION_TTL", "MOBTALE_SDK_SESSION_PER_USER_LIMIT", "MOBTALE_SDK_MIN_VERSION", "MOBTALE_CREDIT_VALUE_PAISE",
 		"MOBTALE_CAMPAIGN_DAY_TIMEZONE", "MOBTALE_ADMIN_PAGE_SIZE_DEFAULT", "MOBTALE_ADMIN_PAGE_SIZE_MAX", "MOBTALE_CAMPAIGN_EXPIRY_INTERVAL", "MOBTALE_CAMPAIGN_EXPIRY_BATCH",
 		"MOBTALE_DECISION_MAX_GIGS", "MOBTALE_DELIVERY_TTL", "MOBTALE_DECISION_EMPTY_RETRY_AFTER", "MOBTALE_PACING_SLACK_BASIS_POINTS", "MOBTALE_DELIVERY_SIGNING_KEY",
-		"MOBTALE_EVENT_BATCH_MAX", "MOBTALE_EVENTS_PER_SESSION_LIMIT")
+		"MOBTALE_EVENT_BATCH_MAX", "MOBTALE_EVENTS_PER_SESSION_LIMIT",
+		"MOBTALE_CREDIT_NAME", "MOBTALE_CREDIT_ICON_URL", "MOBTALE_PUBLISHER_SHARE_BASIS_POINTS", "MOBTALE_CREDIT_HISTORY_PAGE_SIZE_DEFAULT",
+		"MOBTALE_CREDIT_HISTORY_PAGE_SIZE_MAX", "MOBTALE_START_TOKEN_TTL", "MOBTALE_MIN_WATCH_BASIS_POINTS")
 	t.Setenv("MOBTALE_ENV_FILE", writeEnvFile(t, "MOBTALE_DATABASE_URL=postgres://from-file\nMOBTALE_HTTP_READ_TIMEOUT=30s\nMOBTALE_ADMIN_TOKEN=file-token\n"))
 
 	cfg, err := Load()
@@ -27,8 +29,11 @@ func TestLoadReadsEnvFile(t *testing.T) {
 	if cfg.SDK.MinVersion.Major != 1 || cfg.SDK.MinVersion.Minor != 0 || cfg.SDK.MinVersion.Patch != 0 {
 		t.Fatalf("SDK.MinVersion = %+v, want 1.0.0", cfg.SDK.MinVersion)
 	}
-	if cfg.Credits.ValuePaise != 100 {
-		t.Fatalf("Credits.ValuePaise = %d, want 100 (1 credit = Rs 1)", cfg.Credits.ValuePaise)
+	if c := cfg.Credits; c.ValuePaise != 100 || c.Name != "Credits" || c.IconURL != "" || c.PublisherShareBasisPoints != 5000 || c.HistoryPageSizeDefault != 20 || c.HistoryPageSizeMax != 100 {
+		t.Fatalf("Credits = %+v, want 1 credit = Rs 1 named Credits, a 50%% publisher share and pages of 20 up to 100", c)
+	}
+	if v := cfg.Verification; v.StartTokenTTL != 24*time.Hour || v.MinWatchBasisPoints != 9500 {
+		t.Fatalf("Verification = %+v, want 24h start tokens and 95%% of the video watched", v)
 	}
 	if cfg.Campaigns.DayLocation.String() != "Asia/Kolkata" {
 		t.Fatalf("Campaigns.DayLocation = %v, want Asia/Kolkata", cfg.Campaigns.DayLocation)
@@ -71,6 +76,22 @@ func TestLoadRejectsBadEventSettings(t *testing.T) {
 
 	_, err := Load()
 	for _, want := range []error{ErrEventBatchMaxRange, ErrEventLimitBelowBatch, ErrEventRollupLookback} {
+		if !errors.Is(err, want) {
+			t.Errorf("err = %v, want it to include %v", err, want)
+		}
+	}
+}
+
+func TestLoadRejectsBadCreditAndVerificationSettings(t *testing.T) {
+	t.Setenv("MOBTALE_ENV_FILE", writeEnvFile(t, ""))
+	t.Setenv("MOBTALE_DATABASE_URL", "postgres://x")
+	t.Setenv("MOBTALE_PUBLISHER_SHARE_BASIS_POINTS", "10001")
+	t.Setenv("MOBTALE_MIN_WATCH_BASIS_POINTS", "12000")
+	t.Setenv("MOBTALE_CREDIT_HISTORY_PAGE_SIZE_MAX", "500")
+	t.Setenv("MOBTALE_CREDIT_ICON_URL", "http://example.com/coin.png")
+
+	_, err := Load()
+	for _, want := range []error{ErrPublisherShareRange, ErrMinWatchRange, ErrCreditHistoryPageSizes, ErrCreditIconURL} {
 		if !errors.Is(err, want) {
 			t.Errorf("err = %v, want it to include %v", err, want)
 		}

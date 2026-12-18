@@ -21,6 +21,8 @@ type adTargets struct {
 	publisherID      string
 	placementID      string
 	otherPlacementID string
+	appID            string
+	secret           string
 	sessionToken     string
 }
 
@@ -37,12 +39,14 @@ func (s *testServer) mustAdTargets() adTargets {
 		publisherID:      publisherID,
 		placementID:      s.mustCreate("/v1/admin/apps/"+appID+"/placements", `{"name":"Earn tab","gigTypes":["video_poll"]}`, "placementId"),
 		otherPlacementID: s.mustCreate("/v1/admin/apps/"+otherAppID+"/placements", `{"name":"Earn tab","gigTypes":["video_poll"]}`, "placementId"),
+		appID:            appID,
 	}
 	issued := s.do(http.MethodPost, "/v1/admin/apps/"+appID+"/api-credentials", testAdminToken, `{"environment":"live"}`)
 	if issued.Status != http.StatusCreated {
 		s.t.Fatalf("issue secret: %d %v", issued.Status, issued.Body)
 	}
-	session := s.do(http.MethodPost, "/v1/sdk/sessions", issued.Body["secret"].(string), `{"partnerUserRef":"user-42"}`)
+	targets.secret = issued.Body["secret"].(string)
+	session := s.do(http.MethodPost, "/v1/sdk/sessions", targets.secret, `{"partnerUserRef":"user-42"}`)
 	if session.Status != http.StatusCreated {
 		s.t.Fatalf("session: %d %v", session.Status, session.Body)
 	}

@@ -1,7 +1,13 @@
 package config
 
-// ValuePaise is what one credit is worth. Not decided yet; the default
-// assumes 1 credit = Rs 1.
+// Credits describe the one partner-scoped credit type of the pilot. Its value
+// and the publisher's share are not decided yet; the defaults assume 1 credit
+// = Rs 1 and half of the price left after the user's reward.
 type Credits struct {
-	ValuePaise int64
+	ValuePaise                int64
+	Name                      string
+	IconURL                   string
+	PublisherShareBasisPoints int
+	HistoryPageSizeDefault    int
+	HistoryPageSizeMax        int
 }

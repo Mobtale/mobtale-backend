@@ -26,13 +26,17 @@ func (s *Events) IngestBatch(ctx context.Context, r models.Requester, events []m
 	if err != nil {
 		return models.BatchResult{}, err
 	}
+	engagementIDs, err := s.ownedEngagementIDs(ctx, r, events, kept)
+	if err != nil {
+		return models.BatchResult{}, err
+	}
 	records := make([]models.EventRecord, len(kept))
 	for n, i := range kept {
 		e := events[i]
 		records[n] = models.EventRecord{
 			ID: rules.NewID(models.IDPrefixEvent), Sequence: *e.Sequence, SDKEventID: e.EventID, Name: e.Name,
 			OccurredAt: e.OccurredAt, DeliveryID: deliveryIDs[e.DeliveryToken], EngagementID: e.EngagementID,
-			PropertiesJSON: properties[i],
+			LinkedEngagementID: engagementIDs[e.EngagementID], PropertiesJSON: properties[i],
 		}
 	}
 

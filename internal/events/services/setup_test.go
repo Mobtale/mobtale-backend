@@ -116,7 +116,7 @@ func (f fixture) events(change func(*models.Settings)) *services.Events {
 	if change != nil {
 		change(&settings)
 	}
-	return services.NewEvents(f.pool, app.EventsDeliveries{Decisioning: f.decisioning}, settings)
+	return services.NewEvents(f.pool, app.EventsDeliveries{Decisioning: f.decisioning}, poolEngagements{f.pool}, settings)
 }
 
 // mustDeliveryToken funds and approves a campaign and returns the signed

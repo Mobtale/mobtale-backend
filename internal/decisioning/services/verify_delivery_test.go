@@ -59,6 +59,15 @@ func TestVerifyDeliveryAcceptsOnlyItsOwnUserBeforeExpiry(t *testing.T) {
 		})
 	}
 
+	// IssuedDelivery takes the same delivery past its expiry, and still no
+	// other user's.
+	if d, err := decisioning.IssuedDelivery(ctx, gig.DeliveryToken, f.requester); err != nil || d.ID != delivery.ID {
+		t.Fatalf("issued delivery: %+v, %v", d, err)
+	}
+	if _, err := decisioning.IssuedDelivery(ctx, gig.DeliveryToken, otherUser); !errors.Is(err, models.ErrDeliveryInvalid) {
+		t.Fatalf("issued delivery to another user: %v", err)
+	}
+
 	// Changing the terms on record breaks the signature, so a raised reward
 	// in the database is never paid.
 	if _, err := f.pool.Exec(ctx, `UPDATE deliveries SET reward_credits = 600 WHERE id = $1`, id); err != nil {

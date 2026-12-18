@@ -7,11 +7,13 @@ import (
 )
 
 type Events struct {
-	pool       *pgxpool.Pool
-	deliveries models.DeliveryChecker
-	settings   models.Settings
+	pool        *pgxpool.Pool
+	deliveries  models.DeliveryChecker
+	engagements models.EngagementChecker
+	settings    models.Settings
 }
 
-func NewEvents(pool *pgxpool.Pool, deliveries models.DeliveryChecker, settings models.Settings) *Events {
-	return &Events{pool: pool, deliveries: deliveries, settings: settings}
+// NewEvents takes nil engagements when verification is off.
+func NewEvents(pool *pgxpool.Pool, deliveries models.DeliveryChecker, engagements models.EngagementChecker, settings models.Settings) *Events {
+	return &Events{pool: pool, deliveries: deliveries, engagements: engagements, settings: settings}
 }

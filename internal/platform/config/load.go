@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"os"
+	"strings"
 	"time"
 )
 
@@ -13,6 +14,8 @@ const (
 	fullBasisPoints   = 10_000
 	// minSigningKeyLength keeps an HMAC-SHA256 key at 256 bits or more.
 	minSigningKeyLength = 32
+	// maxHistoryPageInContract is the largest credit history page api/openapi.yaml allows.
+	maxHistoryPageInContract = 100
 	// maxEventsInContract is the most events api/openapi.yaml lets one batch carry.
 	maxEventsInContract = 100
 )
@@ -25,6 +28,10 @@ var (
 	ErrSigningKeyTooShort      = errors.New("config: MOBTALE_DELIVERY_SIGNING_KEY must be at least 32 characters when set")
 	ErrEventBatchMaxRange      = errors.New("config: MOBTALE_EVENT_BATCH_MAX must be 1 to 100")
 	ErrEventLimitBelowBatch    = errors.New("config: MOBTALE_EVENTS_PER_SESSION_LIMIT must not be below MOBTALE_EVENT_BATCH_MAX")
+	ErrPublisherShareRange     = errors.New("config: MOBTALE_PUBLISHER_SHARE_BASIS_POINTS must be 1 to 10000")
+	ErrMinWatchRange           = errors.New("config: MOBTALE_MIN_WATCH_BASIS_POINTS must be 1 to 10000")
+	ErrCreditHistoryPageSizes  = errors.New("config: MOBTALE_CREDIT_HISTORY_PAGE_SIZE_DEFAULT must not be above MOBTALE_CREDIT_HISTORY_PAGE_SIZE_MAX, which must be at most 100")
+	ErrCreditIconURL           = errors.New("config: MOBTALE_CREDIT_ICON_URL must be an https:// URL when set")
 	ErrEventRollupLookback     = errors.New("config: MOBTALE_EVENT_ROLLUP_LOOKBACK must be at least a day shorter than MOBTALE_EVENT_RETENTION, or rebuilt days would lose events already deleted")
 )
 
@@ -76,7 +83,16 @@ func Load() (Config, error) {
 			MinVersion: r.version("MOBTALE_SDK_MIN_VERSION", "1.0.0"),
 		},
 		Credits: Credits{
-			ValuePaise: int64(r.int("MOBTALE_CREDIT_VALUE_PAISE", 100)),
+			ValuePaise:                int64(r.int("MOBTALE_CREDIT_VALUE_PAISE", 100)),
+			Name:                      r.string("MOBTALE_CREDIT_NAME", "Credits"),
+			IconURL:                   r.string("MOBTALE_CREDIT_ICON_URL", ""),
+			PublisherShareBasisPoints: r.int("MOBTALE_PUBLISHER_SHARE_BASIS_POINTS", 5000),
+			HistoryPageSizeDefault:    r.int("MOBTALE_CREDIT_HISTORY_PAGE_SIZE_DEFAULT", 20),
+			HistoryPageSizeMax:        r.int("MOBTALE_CREDIT_HISTORY_PAGE_SIZE_MAX", 100),
+		},
+		Verification: Verification{
+			StartTokenTTL:       r.duration("MOBTALE_START_TOKEN_TTL", 24*time.Hour),
+			MinWatchBasisPoints: r.int("MOBTALE_MIN_WATCH_BASIS_POINTS", 9500),
 		},
 		Campaigns: Campaigns{
 			DayLocation: r.location("MOBTALE_CAMPAIGN_DAY_TIMEZONE", "Asia/Kolkata"),
@@ -129,6 +145,18 @@ func Load() (Config, error) {
 	}
 	if key := cfg.Decisioning.SigningKey; key != "" && len(key) < minSigningKeyLength {
 		r.errs = append(r.errs, ErrSigningKeyTooShort)
+	}
+	if cfg.Credits.PublisherShareBasisPoints > fullBasisPoints {
+		r.errs = append(r.errs, ErrPublisherShareRange)
+	}
+	if cfg.Verification.MinWatchBasisPoints > fullBasisPoints {
+		r.errs = append(r.errs, ErrMinWatchRange)
+	}
+	if cfg.Credits.HistoryPageSizeDefault > cfg.Credits.HistoryPageSizeMax || cfg.Credits.HistoryPageSizeMax > maxHistoryPageInContract {
+		r.errs = append(r.errs, ErrCreditHistoryPageSizes)
+	}
+	if icon := cfg.Credits.IconURL; icon != "" && !strings.HasPrefix(icon, "https://") {
+		r.errs = append(r.errs, ErrCreditIconURL)
 	}
 	if cfg.Events.MaxBatchEvents < 1 || cfg.Events.MaxBatchEvents > maxEventsInContract {
 		r.errs = append(r.errs, ErrEventBatchMaxRange)

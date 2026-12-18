@@ -58,12 +58,12 @@ type testResponse struct {
 
 func newTestServer(t *testing.T, adminToken string) *testServer {
 	t.Helper()
-	return newTestServerWithSessions(t, adminToken, sessionmodels.Settings{
-		TTL:          testSessionTTL,
-		RateWindow:   time.Minute,
-		PerAppLimit:  1000,
-		PerUserLimit: 1000,
-	})
+	return newTestServerWithSessions(t, adminToken, testSessions())
+}
+
+// testSessions are session settings loose enough that no test hits a limit.
+func testSessions() sessionmodels.Settings {
+	return sessionmodels.Settings{TTL: testSessionTTL, RateWindow: time.Minute, PerAppLimit: 1000, PerUserLimit: 1000}
 }
 
 func newTestServerWithSessions(t *testing.T, adminToken string, sessionSettings sessionmodels.Settings) *testServer {
@@ -73,6 +73,18 @@ func newTestServerWithSessions(t *testing.T, adminToken string, sessionSettings 
 
 // An empty signingKey builds the API the way it starts without one: no ad requests.
 func newTestServerWithOptions(t *testing.T, adminToken string, sessionSettings sessionmodels.Settings, signingKey string) *testServer {
+	t.Helper()
+	return buildTestServer(t, adminToken, sessionSettings, signingKey, 0)
+}
+
+// newTestServerWithMinWatch makes completions wait for that share of the
+// video (in basis points); the other servers accept them at once.
+func newTestServerWithMinWatch(t *testing.T, minWatchBasisPoints int) *testServer {
+	t.Helper()
+	return buildTestServer(t, testAdminToken, testSessions(), testSigningKey, minWatchBasisPoints)
+}
+
+func buildTestServer(t *testing.T, adminToken string, sessionSettings sessionmodels.Settings, signingKey string, minWatchBasisPoints int) *testServer {
 	t.Helper()
 	url := os.Getenv(testDatabaseURLEnv)
 	if url == "" {
@@ -107,7 +119,17 @@ func newTestServerWithOptions(t *testing.T, adminToken string, sessionSettings s
 			RequestLimit:                   testAdRequestLimit,
 		},
 	})
-	events := app.NewEvents(pool, decisioning, config.Config{
+	cfg := config.Config{
+		Decisioning: config.Decisioning{SigningKey: signingKey},
+		Credits: config.Credits{
+			ValuePaise: testCreditValuePaise, Name: "Coins", PublisherShareBasisPoints: 5000,
+			HistoryPageSizeDefault: testPageSizeDefault, HistoryPageSizeMax: testPageSizeMax,
+		},
+		Verification: config.Verification{StartTokenTTL: 24 * time.Hour, MinWatchBasisPoints: minWatchBasisPoints},
+	}
+	credits := app.NewCredits(pool, cfg)
+	verification := app.NewVerification(pool, decisioning, campaigns, tenancy, credits, cfg)
+	events := app.NewEvents(pool, decisioning, verification, config.Config{
 		Campaigns: config.Campaigns{DayLocation: time.UTC},
 		Events: config.Events{
 			MaxBatchEvents: 100, MaxPropertiesBytes: 2048, MaxPropertyKeys: 20, MaxPropertyStringLength: 256,
@@ -123,6 +145,8 @@ func newTestServerWithOptions(t *testing.T, adminToken string, sessionSettings s
 		Sessions:         sessionservices.NewSessions(pool, sessionSettings),
 		Campaigns:        campaigns,
 		Decisioning:      decisioning,
+		Verification:     verification,
+		Credits:          credits,
 		Events:           events,
 	})
 	return &testServer{t: t, handler: handler, router: contractRouter(t), events: events}

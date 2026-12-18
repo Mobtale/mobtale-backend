@@ -6,12 +6,14 @@ import (
 
 	campaignhandlers "github.com/Mobtale/mobtale-backend/internal/campaigns/handlers"
 	campaignmodels "github.com/Mobtale/mobtale-backend/internal/campaigns/models"
+	credithandlers "github.com/Mobtale/mobtale-backend/internal/credits/handlers"
 	decisioninghandlers "github.com/Mobtale/mobtale-backend/internal/decisioning/handlers"
 	eventhandlers "github.com/Mobtale/mobtale-backend/internal/events/handlers"
 	"github.com/Mobtale/mobtale-backend/internal/handlers"
 	"github.com/Mobtale/mobtale-backend/internal/platform/httpx"
 	sessionhandlers "github.com/Mobtale/mobtale-backend/internal/session/handlers"
 	tenancyhandlers "github.com/Mobtale/mobtale-backend/internal/tenancy/handlers"
+	verificationhandlers "github.com/Mobtale/mobtale-backend/internal/verification/handlers"
 )
 
 func Build(log *slog.Logger, deps Dependencies) http.Handler {
@@ -32,6 +34,14 @@ func Build(log *slog.Logger, deps Dependencies) http.Handler {
 		mux.Handle("POST /v1/ad-requests", sdkOnly(deps.MinSDKVersion, sessions, http.HandlerFunc(adRequests.Create)))
 	}
 
+	if deps.Verification != nil {
+		engagements := verificationhandlers.NewEngagements(deps.Verification, log, deps.MaxBodyBytes, verificationRequesterFrom)
+		mux.Handle("POST /v1/engagement-sessions", sdkOnly(deps.MinSDKVersion, sessions, http.HandlerFunc(engagements.Start)))
+		mux.Handle("POST /v1/engagements/{engagementId}/complete", sdkOnly(deps.MinSDKVersion, sessions, http.HandlerFunc(engagements.Complete)))
+	}
+	wallets := credithandlers.NewWallets(deps.Credits, log, walletUserFrom)
+	mux.Handle("GET /v1/credits/balance", walletAuth(sessions, partner, http.HandlerFunc(wallets.Balance)))
+	mux.Handle("GET /v1/credits/transactions", walletAuth(sessions, partner, http.HandlerFunc(wallets.Transactions)))
 	eventBatches := eventhandlers.NewBatches(deps.Events, log, deps.MaxBodyBytes, eventsRequesterFrom)
 	mux.Handle("POST /v1/events:batch", sdkOnly(deps.MinSDKVersion, sessions, http.HandlerFunc(eventBatches.Create)))
 
