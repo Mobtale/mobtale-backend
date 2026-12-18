@@ -68,7 +68,20 @@ func Build(log *slog.Logger, deps Dependencies) http.Handler {
 		anyRole := func(h http.HandlerFunc) http.Handler {
 			return dashboard.Require([]string{adminmodels.RoleSuperAdmin, adminmodels.RoleBrand, adminmodels.RolePublisher}, h)
 		}
+		brandOrAdmin := func(h http.HandlerFunc) http.Handler {
+			return dashboard.Require([]string{adminmodels.RoleSuperAdmin, adminmodels.RoleBrand}, h)
+		}
+		publisherOnly := func(h http.HandlerFunc) http.Handler {
+			return dashboard.Require([]string{adminmodels.RolePublisher}, h)
+		}
 		mux.Handle("GET /v1/dashboard/me", anyRole(dashboard.Me))
+		dashboardCampaigns := campaignhandlers.NewDashboard(deps.Campaigns, log, campaignsViewerFrom)
+		mux.Handle("GET /v1/dashboard/campaigns", brandOrAdmin(dashboardCampaigns.List))
+		dashboardReports := eventhandlers.NewDashboard(deps.Events, log, eventsViewerFrom)
+		mux.Handle("GET /v1/dashboard/reports/events", anyRole(dashboardReports.Summaries))
+		mux.Handle("GET /v1/dashboard/reports/events/export", anyRole(dashboardReports.ExportSummaries))
+		dashboardEarnings := payouthandlers.NewDashboard(deps.Payouts, log, payoutsPublisherFrom)
+		mux.Handle("GET /v1/dashboard/earnings", publisherOnly(dashboardEarnings.Earnings))
 		mux.Handle("POST /v1/admin/dashboard-users", adminOnly(dashboard.CreateUser))
 		mux.Handle("GET /v1/admin/dashboard-users", adminOnly(dashboard.ListUsers))
 		mux.Handle("POST /v1/admin/dashboard-users/{userId}/disable", adminOnly(dashboard.DisableUser))

@@ -17,10 +17,11 @@ const findDailySummariesSQL = `
 	  AND ($4 = '' OR app_id = $4)
 	  AND ($5 = '' OR campaign_id = $5)
 	  AND ($6 = '' OR environment = $6)
+	  AND ($7 = '' OR campaign_id IN (SELECT id FROM campaigns WHERE brand_id = $7))
 	ORDER BY day, publisher_id, app_id, environment, campaign_id NULLS FIRST, name`
 
 func FindDailySummaries(ctx context.Context, q Querier, f models.SummaryFilter) ([]models.DailySummary, error) {
-	rows, err := q.Query(ctx, findDailySummariesSQL, f.From, f.To, f.PublisherID, f.AppID, f.CampaignID, f.Environment)
+	rows, err := q.Query(ctx, findDailySummariesSQL, f.From, f.To, f.PublisherID, f.AppID, f.CampaignID, f.Environment, f.BrandID)
 	if err != nil {
 		return nil, err
 	}

@@ -68,7 +68,7 @@ internal/ledger/
 | `webhooks` | Signed outbox to partner backends: admin sets an endpoint per publisher and environment; the worker signs and sends with retries | Done |
 | `payouts` | Admin records money sent to a publisher by its transfer reference; moves what is owed (redeemed credits first, then revenue share) to settlement once per reference, never more than is owed; shows owed and paid out | Done |
 | `reconciliation` | Worker check, read-only, that every verified engagement, reversal and confirmed redemption has exactly the ledger posting it should, and every posting has its record; issues are logged by record id | Done |
-| `reporting` | Dashboard numbers from rollups (event summaries already exist in `events`) | Planned |
+| `reporting` | Dashboard routes under `/v1/dashboard`, each scoped by the caller's role on the server: event reports and their CSV export (from the `events` rollups; a brand sees only its campaigns' rows, a publisher only its apps'), a brand's campaigns with budget and spend (`campaigns`), and a publisher's earnings (`payouts`). No module of its own: each module serves its part and `internal/routes` turns the dashboard user into that module's scope. Retention and lift reports are not built | Partly done |
 | `admin` | Dashboard users with roles (super admin, brand, publisher) and hashed tokens; the bootstrap `MOBTALE_ADMIN_TOKEN` acts as a super admin; only super admins use `/v1/admin`; every admin change is written to the audit log before it runs (refused if it cannot be); an emergency stop makes ad requests return no gigs (`PAUSED`) until cleared. Campaign approval is the existing approve action | Done |
 
 ## Lifecycle of one gig
