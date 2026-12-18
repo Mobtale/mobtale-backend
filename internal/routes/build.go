@@ -10,6 +10,7 @@ import (
 	decisioninghandlers "github.com/Mobtale/mobtale-backend/internal/decisioning/handlers"
 	eventhandlers "github.com/Mobtale/mobtale-backend/internal/events/handlers"
 	"github.com/Mobtale/mobtale-backend/internal/handlers"
+	partnerconfighandlers "github.com/Mobtale/mobtale-backend/internal/partnerconfig/handlers"
 	"github.com/Mobtale/mobtale-backend/internal/platform/httpx"
 	redemptionhandlers "github.com/Mobtale/mobtale-backend/internal/redemption/handlers"
 	sessionhandlers "github.com/Mobtale/mobtale-backend/internal/session/handlers"
@@ -29,6 +30,9 @@ func Build(log *slog.Logger, deps Dependencies) http.Handler {
 
 	sessions := sessionhandlers.NewSessions(deps.Sessions, log, deps.MaxBodyBytes, sessionPartnerFrom)
 	mux.Handle("POST /v1/sdk/sessions", partner.RequireSecret(http.HandlerFunc(sessions.Create)))
+
+	partnerConfigs := partnerconfighandlers.NewPartnerConfigs(deps.PartnerConfigs, log, partnerConfigRequesterFrom)
+	mux.Handle("GET /v1/partner/config", sdkOnly(deps.MinSDKVersion, sessions, http.HandlerFunc(partnerConfigs.Get)))
 
 	if deps.Decisioning != nil {
 		adRequests := decisioninghandlers.NewAdRequests(deps.Decisioning, log, deps.MaxBodyBytes, decisioningRequesterFrom)

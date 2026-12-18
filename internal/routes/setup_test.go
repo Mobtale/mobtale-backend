@@ -25,6 +25,7 @@ import (
 	ledgerservices "github.com/Mobtale/mobtale-backend/internal/ledger/services"
 	"github.com/Mobtale/mobtale-backend/internal/platform/config"
 	"github.com/Mobtale/mobtale-backend/internal/platform/db"
+	"github.com/Mobtale/mobtale-backend/internal/platform/sdkclient"
 	"github.com/Mobtale/mobtale-backend/internal/routes"
 	sessionmodels "github.com/Mobtale/mobtale-backend/internal/session/models"
 	sessionservices "github.com/Mobtale/mobtale-backend/internal/session/services"
@@ -151,9 +152,14 @@ func buildTestServer(t *testing.T, adminToken string, sessionSettings sessionmod
 		Credits:          credits,
 		Redemptions:      redemptions,
 		Events:           events,
+		PartnerConfigs:   app.NewPartnerConfigs(tenancy, partnerConfigTestConfig(cfg)),
+		MinSDKVersion:    testMinSDKVersion,
 	})
 	return &testServer{t: t, handler: handler, router: contractRouter(t), events: events}
 }
+
+// testMinSDKVersion is the oldest SDK the routes accept; sdkHeaders send 1.0.0.
+var testMinSDKVersion = sdkclient.Version{Major: 1}
 
 // testRedemptionTTL is how long reserved credits stay held.
 const testRedemptionTTL = 15 * time.Minute

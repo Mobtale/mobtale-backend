@@ -32,6 +32,8 @@ var (
 	ErrMinWatchRange           = errors.New("config: MOBTALE_MIN_WATCH_BASIS_POINTS must be 1 to 10000")
 	ErrCreditHistoryPageSizes  = errors.New("config: MOBTALE_CREDIT_HISTORY_PAGE_SIZE_DEFAULT must not be above MOBTALE_CREDIT_HISTORY_PAGE_SIZE_MAX, which must be at most 100")
 	ErrCreditIconURL           = errors.New("config: MOBTALE_CREDIT_ICON_URL must be an https:// URL when set")
+	ErrThemeMode               = errors.New("config: MOBTALE_THEME_MODE must be light, dark or system")
+	ErrThemeColor              = errors.New("config: MOBTALE_THEME_PRIMARY_COLOR, MOBTALE_THEME_BACKGROUND_COLOR and MOBTALE_THEME_TEXT_COLOR must each be like #1A2B3C, or empty")
 	ErrEventRollupLookback     = errors.New("config: MOBTALE_EVENT_ROLLUP_LOOKBACK must be at least a day shorter than MOBTALE_EVENT_RETENTION, or rebuilt days would lose events already deleted")
 )
 
@@ -96,6 +98,17 @@ func Load() (Config, error) {
 		},
 		Redemption: Redemption{
 			TTL: r.duration("MOBTALE_REDEMPTION_TTL", 15*time.Minute),
+		},
+		PartnerConfig: PartnerConfig{
+			CacheTTL: r.duration("MOBTALE_PARTNER_CONFIG_CACHE_TTL", 5*time.Minute),
+			Theme: Theme{
+				Mode:            r.string("MOBTALE_THEME_MODE", "system"),
+				PrimaryColor:    r.string("MOBTALE_THEME_PRIMARY_COLOR", ""),
+				BackgroundColor: r.string("MOBTALE_THEME_BACKGROUND_COLOR", ""),
+				TextColor:       r.string("MOBTALE_THEME_TEXT_COLOR", ""),
+				FontFamily:      r.string("MOBTALE_THEME_FONT_FAMILY", ""),
+				CornerRadiusPx:  r.optionalCount("MOBTALE_THEME_CORNER_RADIUS_PX"),
+			},
 		},
 		Campaigns: Campaigns{
 			DayLocation: r.location("MOBTALE_CAMPAIGN_DAY_TIMEZONE", "Asia/Kolkata"),
@@ -162,6 +175,12 @@ func Load() (Config, error) {
 	}
 	if icon := cfg.Credits.IconURL; icon != "" && !strings.HasPrefix(icon, "https://") {
 		r.errs = append(r.errs, ErrCreditIconURL)
+	}
+	if !isThemeMode(cfg.PartnerConfig.Theme.Mode) {
+		r.errs = append(r.errs, ErrThemeMode)
+	}
+	if theme := cfg.PartnerConfig.Theme; !isHexColorOrEmpty(theme.PrimaryColor) || !isHexColorOrEmpty(theme.BackgroundColor) || !isHexColorOrEmpty(theme.TextColor) {
+		r.errs = append(r.errs, ErrThemeColor)
 	}
 	if cfg.Events.MaxBatchEvents < 1 || cfg.Events.MaxBatchEvents > maxEventsInContract {
 		r.errs = append(r.errs, ErrEventBatchMaxRange)

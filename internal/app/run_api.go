@@ -69,6 +69,7 @@ func RunAPI() int {
 		Credits:          credits,
 		Redemptions:      redemptions,
 		Events:           NewEvents(pool, decisioning, verification, cfg),
+		PartnerConfigs:   NewPartnerConfigs(tenancy, cfg),
 		MinSDKVersion:    cfg.SDK.MinVersion,
 	})
 	server := newHTTPServer(cfg.HTTP, handler)
