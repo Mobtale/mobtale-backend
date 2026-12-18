@@ -10,12 +10,14 @@ import (
 // them, then confirm (spent through the ledger) or cancel. Reservations that
 // are neither expire on their own.
 type Redemptions struct {
-	pool     *pgxpool.Pool
-	users    models.Users
-	wallet   models.Wallet
+	pool   *pgxpool.Pool
+	users  models.Users
+	wallet models.Wallet
+	// notifier may be nil.
+	notifier models.Notifier
 	settings models.Settings
 }
 
-func NewRedemptions(pool *pgxpool.Pool, users models.Users, wallet models.Wallet, settings models.Settings) *Redemptions {
-	return &Redemptions{pool: pool, users: users, wallet: wallet, settings: settings}
+func NewRedemptions(pool *pgxpool.Pool, users models.Users, wallet models.Wallet, notifier models.Notifier, settings models.Settings) *Redemptions {
+	return &Redemptions{pool: pool, users: users, wallet: wallet, notifier: notifier, settings: settings}
 }

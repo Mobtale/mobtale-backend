@@ -15,10 +15,11 @@ import (
 
 // CompleteEngagement decides a completion and, when it passes, pays it, all
 // in one transaction: the delivery is marked completed within the user's
-// daily caps, the wallet is paid once, and the engagement is marked
-// verified, or none of it happens. A retry with the same idempotency key gets
-// the original result. A completion that fails a check is rejected for good:
-// RejectedError, which callers see only as ErrFraudDetected.
+// daily caps, the wallet is paid once, the engagement is marked verified and
+// the partner's webhooks are written, or none of it happens. A retry with
+// the same idempotency key gets the original result. A completion that fails
+// a check is rejected for good: RejectedError, which callers see only as
+// ErrFraudDetected.
 func (v *Verification) CompleteEngagement(ctx context.Context, req models.CompleteRequest, r models.Requester, now time.Time) (models.Completion, error) {
 	if err := rules.ValidateCompleteRequest(req); err != nil {
 		return models.Completion{}, err
@@ -58,6 +59,16 @@ func (v *Verification) CompleteEngagement(ctx context.Context, req models.Comple
 	}
 	if err := repository.MarkEngagementVerified(ctx, tx, e.ID, now, req.IdempotencyKey, req.AnswerOptionID, completion.CreditsEarned, completion.BalanceCredits); err != nil {
 		return models.Completion{}, fmt.Errorf("mark engagement verified: %w", err)
+	}
+	if v.notifier != nil {
+		err := v.notifier.EngagementVerified(ctx, tx, models.VerifiedEngagement{
+			EngagementID: e.ID, CampaignID: e.CampaignID, PartnerUserID: e.PartnerUserID, PublisherID: e.PublisherID,
+			AppID: e.AppID, Environment: e.Environment, CreditsEarned: completion.CreditsEarned,
+			BalanceCredits: completion.BalanceCredits, VerifiedAt: now,
+		})
+		if err != nil {
+			return models.Completion{}, fmt.Errorf("report verified engagement: %w", err)
+		}
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return models.Completion{}, fmt.Errorf("commit completion: %w", err)

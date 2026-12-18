@@ -23,4 +23,8 @@ type Worker struct {
 	// holding credits at expiry either way.
 	RedemptionExpiryInterval time.Duration
 	RedemptionExpiryBatch    int
+	// The worker sends due webhooks every WebhookDeliveryInterval, up to
+	// WebhookDeliveryBatch at a time.
+	WebhookDeliveryInterval time.Duration
+	WebhookDeliveryBatch    int
 }

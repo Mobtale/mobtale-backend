@@ -16,6 +16,7 @@ import (
 	"github.com/getkin/kin-openapi/openapi3filter"
 	"github.com/getkin/kin-openapi/routers"
 	"github.com/getkin/kin-openapi/routers/legacy"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Mobtale/mobtale-backend/api"
 	"github.com/Mobtale/mobtale-backend/internal/app"
@@ -49,6 +50,8 @@ type testServer struct {
 	router  routers.Router
 	// events lets a test run the worker's rollup the way the worker would.
 	events *eventservices.Events
+	// pool lets a test look at what the API wrote, such as the webhook outbox.
+	pool *pgxpool.Pool
 }
 
 type testResponse struct {
@@ -75,17 +78,24 @@ func newTestServerWithSessions(t *testing.T, adminToken string, sessionSettings 
 // An empty signingKey builds the API the way it starts without one: no ad requests.
 func newTestServerWithOptions(t *testing.T, adminToken string, sessionSettings sessionmodels.Settings, signingKey string) *testServer {
 	t.Helper()
-	return buildTestServer(t, adminToken, sessionSettings, signingKey, 0)
+	return buildTestServer(t, adminToken, sessionSettings, signingKey, 0, false)
 }
 
 // newTestServerWithMinWatch makes completions wait for that share of the
 // video (in basis points); the other servers accept them at once.
 func newTestServerWithMinWatch(t *testing.T, minWatchBasisPoints int) *testServer {
 	t.Helper()
-	return buildTestServer(t, testAdminToken, testSessions(), testSigningKey, minWatchBasisPoints)
+	return buildTestServer(t, testAdminToken, testSessions(), testSigningKey, minWatchBasisPoints, false)
 }
 
-func buildTestServer(t *testing.T, adminToken string, sessionSettings sessionmodels.Settings, signingKey string, minWatchBasisPoints int) *testServer {
+// newTestServerWithWebhooks turns webhooks on; the other servers leave them
+// off, so their tests write nothing to the outbox.
+func newTestServerWithWebhooks(t *testing.T) *testServer {
+	t.Helper()
+	return buildTestServer(t, testAdminToken, testSessions(), testSigningKey, 0, true)
+}
+
+func buildTestServer(t *testing.T, adminToken string, sessionSettings sessionmodels.Settings, signingKey string, minWatchBasisPoints int, webhooksOn bool) *testServer {
 	t.Helper()
 	url := os.Getenv(testDatabaseURLEnv)
 	if url == "" {
@@ -130,8 +140,13 @@ func buildTestServer(t *testing.T, adminToken string, sessionSettings sessionmod
 	}
 	sessions := sessionservices.NewSessions(pool, sessionSettings)
 	cfg.Redemption = config.Redemption{TTL: testRedemptionTTL}
-	credits, redemptions := app.NewWallet(pool, sessions, cfg)
-	verification := app.NewVerification(pool, decisioning, campaigns, tenancy, credits, cfg)
+	if webhooksOn {
+		cfg.Webhooks = testWebhooks
+	}
+	webhooks := app.NewWebhooks(pool, cfg)
+	notices := app.NewWebhookNotices(webhooks, sessions)
+	credits, redemptions := app.NewWallet(pool, sessions, notices, cfg)
+	verification := app.NewVerification(pool, decisioning, campaigns, tenancy, credits, notices, cfg)
 	events := app.NewEvents(pool, decisioning, verification, config.Config{
 		Campaigns: config.Campaigns{DayLocation: time.UTC},
 		Events: config.Events{
@@ -154,8 +169,9 @@ func buildTestServer(t *testing.T, adminToken string, sessionSettings sessionmod
 		Events:           events,
 		PartnerConfigs:   app.NewPartnerConfigs(tenancy, partnerConfigTestConfig(cfg)),
 		MinSDKVersion:    testMinSDKVersion,
+		Webhooks:         webhooks,
 	})
-	return &testServer{t: t, handler: handler, router: contractRouter(t), events: events}
+	return &testServer{t: t, handler: handler, router: contractRouter(t), events: events, pool: pool}
 }
 
 // testMinSDKVersion is the oldest SDK the routes accept; sdkHeaders send 1.0.0.

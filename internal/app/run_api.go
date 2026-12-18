@@ -54,8 +54,13 @@ func RunAPI() int {
 		PerAppLimit:  cfg.Session.PerAppLimit,
 		PerUserLimit: cfg.Session.PerUserLimit,
 	})
-	credits, redemptions := NewWallet(pool, sessions, cfg)
-	verification := NewVerification(pool, decisioning, campaigns, tenancy, credits, cfg)
+	webhooks := NewWebhooks(pool, cfg)
+	if webhooks == nil {
+		log.Warn("MOBTALE_WEBHOOK_SIGNING_KEY is not set, so partner webhooks are off")
+	}
+	notices := NewWebhookNotices(webhooks, sessions)
+	credits, redemptions := NewWallet(pool, sessions, notices, cfg)
+	verification := NewVerification(pool, decisioning, campaigns, tenancy, credits, notices, cfg)
 	handler := routes.Build(log, routes.Dependencies{
 		Pool:             pool,
 		ReadinessTimeout: cfg.HTTP.ReadinessTimeout,
@@ -70,6 +75,7 @@ func RunAPI() int {
 		Redemptions:      redemptions,
 		Events:           NewEvents(pool, decisioning, verification, cfg),
 		PartnerConfigs:   NewPartnerConfigs(tenancy, cfg),
+		Webhooks:         webhooks,
 		MinSDKVersion:    cfg.SDK.MinVersion,
 	})
 	server := newHTTPServer(cfg.HTTP, handler)

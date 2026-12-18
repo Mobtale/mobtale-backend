@@ -16,6 +16,7 @@ import (
 	sessionhandlers "github.com/Mobtale/mobtale-backend/internal/session/handlers"
 	tenancyhandlers "github.com/Mobtale/mobtale-backend/internal/tenancy/handlers"
 	verificationhandlers "github.com/Mobtale/mobtale-backend/internal/verification/handlers"
+	webhookhandlers "github.com/Mobtale/mobtale-backend/internal/webhooks/handlers"
 )
 
 func Build(log *slog.Logger, deps Dependencies) http.Handler {
@@ -78,6 +79,11 @@ func Build(log *slog.Logger, deps Dependencies) http.Handler {
 
 		reports := eventhandlers.NewReports(deps.Events, log)
 		mux.Handle("GET /v1/admin/reports/events", adminOnly(reports.Summaries))
+
+		if deps.Webhooks != nil {
+			webhooks := webhookhandlers.NewAdmin(deps.Webhooks, log, deps.MaxBodyBytes)
+			mux.Handle("POST /v1/admin/publishers/{publisherId}/webhook-endpoints", adminOnly(webhooks.SetEndpoint))
+		}
 	}
 
 	return httpx.WithRecover(log, httpx.WithRequestID(httpx.WithAccessLog(log, mux)))

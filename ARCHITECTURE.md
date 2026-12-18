@@ -65,7 +65,7 @@ internal/ledger/
 | `credits` | Partner-scoped balances and history (session or partner secret), pays verified engagements through the ledger; sandbox paid from a sandbox account; expiry and reversals next | Done (balances, history) |
 | `redemption` | Reserve credits against a partner order (orderRef is the idempotency key), confirm through the ledger or cancel; reservations expire on their own and the worker marks them | Done |
 | `partnerconfig` | `GET /v1/partner/config` for the SDK: the session's app placements and the publisher's blocked brands from tenancy; credit, caps, SDK floor, theme and cache time from config (one theme for all partners in the pilot) | Done |
-| `webhooks` | Signed outbox to partner backends | Planned |
+| `webhooks` | Signed outbox to partner backends: admin sets an endpoint per publisher and environment; the worker signs and sends with retries | Done |
 | `reporting` | Dashboard numbers from rollups (event summaries already exist in `events`) | Planned |
 | `admin` | Approvals, emergency stop, audit | Planned |
 

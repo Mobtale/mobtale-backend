@@ -62,9 +62,28 @@ func (w *fakeWallet) Spend(_ context.Context, _ pgx.Tx, s models.Spend) error {
 	return nil
 }
 
+// fakeNotices records the redemptions reported to the partner, or fails
+// with failWith.
+type fakeNotices struct {
+	mu       sync.Mutex
+	redeemed []string
+	failWith error
+}
+
+func (n *fakeNotices) CreditsRedeemed(_ context.Context, _ pgx.Tx, r models.Redemption, _ time.Time) error {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if n.failWith != nil {
+		return n.failWith
+	}
+	n.redeemed = append(n.redeemed, r.ID)
+	return nil
+}
+
 type fixture struct {
 	redemptions *services.Redemptions
 	wallet      *fakeWallet
+	notices     *fakeNotices
 	pool        *pgxpool.Pool
 }
 
@@ -96,8 +115,10 @@ func newFixture(t *testing.T, balancePaise int64) fixture {
 		}
 	}
 	wallet := &fakeWallet{balances: map[string]int64{"pu_alice": balancePaise}, spent: map[string]int64{}}
+	notices := &fakeNotices{}
 	return fixture{
-		redemptions: services.NewRedemptions(pool, fakeUsers{"alice": true, "bob": true}, wallet, testSettings),
+		notices:     notices,
+		redemptions: services.NewRedemptions(pool, fakeUsers{"alice": true, "bob": true}, wallet, notices, testSettings),
 		wallet:      wallet,
 		pool:        pool,
 	}
