@@ -114,6 +114,49 @@ func TestDashboardReportsShowEachRoleOnlyItsOwnRows(t *testing.T) {
 	wantError(t, s.do(http.MethodGet, "/v1/dashboard/reports/events?from="+today+"&to="+today, "wrong-token", ""), http.StatusUnauthorized, "INVALID_ADMIN_TOKEN")
 }
 
+func TestDashboardPerformanceHidesMoneyFromPublishers(t *testing.T) {
+	s := newTestServer(t, testAdminToken)
+	targets := s.mustAdTargets()
+	campaignID := s.mustRolledUpEvents(targets)
+	tokens := s.mustDashboardTokens(targets)
+	today := time.Now().UTC().Format("2006-01-02")
+	performance := func(token, extra string) testResponse {
+		t.Helper()
+		res := s.do(http.MethodGet, "/v1/dashboard/reports/performance?from="+today+"&to="+today+extra, token, "")
+		if res.Status != http.StatusOK {
+			t.Fatalf("performance%s: %d %v", extra, res.Status, res.Body)
+		}
+		return res
+	}
+
+	brand := performance(tokens.brand, "&brandId=brd_someone_else")
+	rows := brand.Body["rows"].([]any)
+	if len(rows) != 1 {
+		t.Fatalf("brand rows %v, want its one campaign", rows)
+	}
+	row := rows[0].(map[string]any)
+	if row["campaignId"] != campaignID || row["served"] != 1.0 || row["impressions"] != 1.0 || row["spentPaise"] != 0.0 {
+		t.Errorf("brand row %v, want one served and one impression with nothing spent", row)
+	}
+	if _, ok := row["cpvePaise"]; ok {
+		t.Errorf("brand row %v has a cost per verified engagement with nothing verified", row)
+	}
+
+	publisher := performance(tokens.publisher, "")
+	totals := publisher.Body["totals"].(map[string]any)
+	if totals["served"] != 1.0 {
+		t.Errorf("publisher totals %v, want one served", totals)
+	}
+	if _, ok := totals["spentPaise"]; ok {
+		t.Errorf("publisher totals %v show spend", totals)
+	}
+	if got := performance(tokens.otherPublisher, "&publisherId="+targets.publisherID).Body["rows"].([]any); len(got) != 0 {
+		t.Errorf("another publisher naming this one: got %v, want nothing", got)
+	}
+
+	wantError(t, s.do(http.MethodGet, "/v1/dashboard/reports/performance?from="+today+"&to=2020-01-01", tokens.brand, ""), http.StatusBadRequest, "INVALID_REQUEST")
+}
+
 func TestDashboardExportsTheSameRowsAsCSV(t *testing.T) {
 	s := newTestServer(t, testAdminToken)
 	targets := s.mustAdTargets()

@@ -85,6 +85,7 @@ func Build(log *slog.Logger, deps Dependencies) http.Handler {
 		dashboardReports := eventhandlers.NewDashboard(deps.Events, log, eventsViewerFrom)
 		mux.Handle("GET /v1/dashboard/reports/events", anyRole(dashboardReports.Summaries))
 		mux.Handle("GET /v1/dashboard/reports/events/export", anyRole(dashboardReports.ExportSummaries))
+		mux.Handle("GET /v1/dashboard/reports/performance", anyRole(dashboardReports.Performance))
 		dashboardEarnings := payouthandlers.NewDashboard(deps.Payouts, log, payoutsPublisherFrom)
 		mux.Handle("GET /v1/dashboard/earnings", publisherOnly(dashboardEarnings.Earnings))
 		mux.Handle("POST /v1/admin/dashboard-users", adminOnly(dashboard.CreateUser))
