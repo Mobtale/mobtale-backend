@@ -48,7 +48,13 @@ func RunAPI() int {
 	if decisioning == nil {
 		log.Warn("MOBTALE_DELIVERY_SIGNING_KEY is not set, so ad requests and engagements are off")
 	}
-	credits := NewCredits(pool, cfg)
+	sessions := sessionservices.NewSessions(pool, sessionmodels.Settings{
+		TTL:          cfg.Session.TTL,
+		RateWindow:   cfg.Session.RateWindow,
+		PerAppLimit:  cfg.Session.PerAppLimit,
+		PerUserLimit: cfg.Session.PerUserLimit,
+	})
+	credits, redemptions := NewWallet(pool, sessions, cfg)
 	verification := NewVerification(pool, decisioning, campaigns, tenancy, credits, cfg)
 	handler := routes.Build(log, routes.Dependencies{
 		Pool:             pool,
@@ -56,18 +62,14 @@ func RunAPI() int {
 		MaxBodyBytes:     cfg.HTTP.MaxBodyBytes,
 		AdminToken:       cfg.Admin.Token,
 		Tenancy:          tenancy,
-		Sessions: sessionservices.NewSessions(pool, sessionmodels.Settings{
-			TTL:          cfg.Session.TTL,
-			RateWindow:   cfg.Session.RateWindow,
-			PerAppLimit:  cfg.Session.PerAppLimit,
-			PerUserLimit: cfg.Session.PerUserLimit,
-		}),
-		Campaigns:     campaigns,
-		Decisioning:   decisioning,
-		Verification:  verification,
-		Credits:       credits,
-		Events:        NewEvents(pool, decisioning, verification, cfg),
-		MinSDKVersion: cfg.SDK.MinVersion,
+		Sessions:         sessions,
+		Campaigns:        campaigns,
+		Decisioning:      decisioning,
+		Verification:     verification,
+		Credits:          credits,
+		Redemptions:      redemptions,
+		Events:           NewEvents(pool, decisioning, verification, cfg),
+		MinSDKVersion:    cfg.SDK.MinVersion,
 	})
 	server := newHTTPServer(cfg.HTTP, handler)
 	if err := serveUntilStopped(ctx, server, cfg.HTTP.ShutdownTimeout, log); err != nil && !errors.Is(err, http.ErrServerClosed) {

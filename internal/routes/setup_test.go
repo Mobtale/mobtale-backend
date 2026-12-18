@@ -127,7 +127,9 @@ func buildTestServer(t *testing.T, adminToken string, sessionSettings sessionmod
 		},
 		Verification: config.Verification{StartTokenTTL: 24 * time.Hour, MinWatchBasisPoints: minWatchBasisPoints},
 	}
-	credits := app.NewCredits(pool, cfg)
+	sessions := sessionservices.NewSessions(pool, sessionSettings)
+	cfg.Redemption = config.Redemption{TTL: testRedemptionTTL}
+	credits, redemptions := app.NewWallet(pool, sessions, cfg)
 	verification := app.NewVerification(pool, decisioning, campaigns, tenancy, credits, cfg)
 	events := app.NewEvents(pool, decisioning, verification, config.Config{
 		Campaigns: config.Campaigns{DayLocation: time.UTC},
@@ -142,15 +144,19 @@ func buildTestServer(t *testing.T, adminToken string, sessionSettings sessionmod
 		MaxBodyBytes:     testMaxBodyBytes,
 		AdminToken:       adminToken,
 		Tenancy:          tenancy,
-		Sessions:         sessionservices.NewSessions(pool, sessionSettings),
+		Sessions:         sessions,
 		Campaigns:        campaigns,
 		Decisioning:      decisioning,
 		Verification:     verification,
 		Credits:          credits,
+		Redemptions:      redemptions,
 		Events:           events,
 	})
 	return &testServer{t: t, handler: handler, router: contractRouter(t), events: events}
 }
+
+// testRedemptionTTL is how long reserved credits stay held.
+const testRedemptionTTL = 15 * time.Minute
 
 // testAdRequestLimit is how many ad requests one user may make a minute.
 const testAdRequestLimit = 3

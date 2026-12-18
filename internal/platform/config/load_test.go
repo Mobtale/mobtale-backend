@@ -58,6 +58,9 @@ func TestLoadReadsEnvFile(t *testing.T) {
 	if w.EventRollupInterval != 5*time.Minute || w.EventRollupLookback != 24*time.Hour {
 		t.Fatalf("event rollup = %v every %v, want 24h every 5m", w.EventRollupLookback, w.EventRollupInterval)
 	}
+	if cfg.Redemption.TTL != 15*time.Minute || w.RedemptionExpiryInterval != time.Minute || w.RedemptionExpiryBatch != 500 {
+		t.Fatalf("redemption = %v, expiry every %v in batches of %d", cfg.Redemption.TTL, w.RedemptionExpiryInterval, w.RedemptionExpiryBatch)
+	}
 	if w.EventCleanupInterval != time.Hour || w.EventRetention != 90*24*time.Hour || w.EventCleanupBatch != 5000 {
 		t.Fatalf("Worker = %+v, want event cleanup hourly, 90 days kept, batches of 5000", w)
 	}

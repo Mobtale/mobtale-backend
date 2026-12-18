@@ -9,8 +9,8 @@ import (
 	"github.com/Mobtale/mobtale-backend/internal/platform/config"
 )
 
-// NewCredits builds the wallet. Nothing is reserved until redemption exists.
-func NewCredits(pool *pgxpool.Pool, cfg config.Config) *creditservices.Credits {
+// NewCredits builds the wallet; reservations says what redemptions hold.
+func NewCredits(pool *pgxpool.Pool, cfg config.Config, reservations creditmodels.Reservations) *creditservices.Credits {
 	return creditservices.NewCredits(ledgerservices.NewLedger(pool), creditmodels.Settings{
 		CreditValuePaise:          cfg.Credits.ValuePaise,
 		CreditName:                cfg.Credits.Name,
@@ -18,5 +18,5 @@ func NewCredits(pool *pgxpool.Pool, cfg config.Config) *creditservices.Credits {
 		PublisherShareBasisPoints: int64(cfg.Credits.PublisherShareBasisPoints),
 		PageSizeDefault:           cfg.Credits.HistoryPageSizeDefault,
 		PageSizeMax:               cfg.Credits.HistoryPageSizeMax,
-	}, nil)
+	}, reservations)
 }

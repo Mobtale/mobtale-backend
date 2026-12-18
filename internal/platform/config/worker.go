@@ -19,4 +19,8 @@ type Worker struct {
 	// EventRollupLookback reaches back past midnight, so the run after it
 	// still finishes the day before.
 	EventRollupLookback time.Duration
+	// The worker marks reservations past their expiry as expired; they stop
+	// holding credits at expiry either way.
+	RedemptionExpiryInterval time.Duration
+	RedemptionExpiryBatch    int
 }
