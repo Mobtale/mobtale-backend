@@ -92,7 +92,9 @@ func (e *Expiry) expireWallet(ctx context.Context, wallet ledgermodels.Account, 
 	return expired, err
 }
 
-// expiredTo is the account that keeps the value of a user's expired credits.
+// expiredTo is the account that keeps the value of a user's expired credits:
+// Mobtale's revenue for live credits, the publisher's sandbox funding for
+// sandbox credits.
 func (e *Expiry) expiredTo(ctx context.Context, tx pgx.Tx, partnerUserID string) (ledgermodels.Account, error) {
 	scope, err := e.scopes.WalletScope(ctx, partnerUserID)
 	if err != nil {
@@ -101,5 +103,5 @@ func (e *Expiry) expiredTo(ctx context.Context, tx pgx.Tx, partnerUserID string)
 	if scope.Environment == models.EnvironmentSandbox {
 		return e.ledger.EnsureAccountInTx(ctx, tx, ledgermodels.AccountSandboxFunding, scope.PublisherID, true)
 	}
-	return e.ledger.EnsureAccountInTx(ctx, tx, ledgermodels.AccountExpiredCredits, scope.PublisherID, false)
+	return e.ledger.EnsureAccountInTx(ctx, tx, ledgermodels.AccountMobtaleRevenue, models.MobtaleOwnerRef, false)
 }

@@ -61,5 +61,5 @@ credit type, one redemption path.
 
 - Value of one credit (assume 1 credit = Rs 1)
 - Publisher revenue share (assume 50% of price minus user reward)
-- Credit expiry and who keeps expired value
+- Credit expiry period (expired value goes to Mobtale)
 - First publisher and its app platform
