@@ -92,7 +92,7 @@ func Load() (Config, error) {
 			PerUserLimit: r.int("MOBTALE_SDK_SESSION_PER_USER_LIMIT", 10),
 		},
 		SDK: SDK{
-			MinVersion:      r.version("MOBTALE_SDK_MIN_VERSION", "1.0.0"),
+			MinVersion:      r.version("MOBTALE_SDK_MIN_VERSION", "0.1.0"),
 			DeprecatedBelow: r.optionalVersion("MOBTALE_SDK_DEPRECATED_BELOW"),
 		},
 		Credits: Credits{
