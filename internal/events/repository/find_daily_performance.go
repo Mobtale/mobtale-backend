@@ -15,9 +15,12 @@ import (
 // engagements stay verified with reversed_at set; they are refunded, so they
 // add nothing to spend.
 const findDailyPerformanceSQL = `
+	SELECT r.day, r.publisher_id, r.app_id, coalesce(a.name, ''), r.environment, r.campaign_id, coalesce(c.name, ''),
+	       r.served, r.impressions, r.starts, r.verified, r.reversed, r.spent_paise
+	FROM (
 	SELECT day, publisher_id, app_id, environment, campaign_id,
-	       sum(served)::bigint, sum(impressions)::bigint, sum(starts)::bigint,
-	       sum(verified)::bigint, sum(reversed)::bigint, sum(spent_paise)::bigint
+	       sum(served)::bigint AS served, sum(impressions)::bigint AS impressions, sum(starts)::bigint AS starts,
+	       sum(verified)::bigint AS verified, sum(reversed)::bigint AS reversed, sum(spent_paise)::bigint AS spent_paise
 	FROM (
 		SELECT (created_at AT TIME ZONE $3)::date AS day, publisher_id, app_id, environment, campaign_id,
 		       1::bigint AS served, 0::bigint AS impressions, 0::bigint AS starts,
@@ -46,7 +49,10 @@ const findDailyPerformanceSQL = `
 	  AND ($9 = '' OR environment = $9)
 	  AND ($10 = '' OR campaign_id IN (SELECT id FROM campaigns WHERE brand_id = $10))
 	GROUP BY day, publisher_id, app_id, environment, campaign_id
-	ORDER BY day, publisher_id, app_id, environment, campaign_id`
+	) AS r
+	LEFT JOIN apps a ON a.id = r.app_id
+	LEFT JOIN campaigns c ON c.id = r.campaign_id
+	ORDER BY r.day, r.publisher_id, r.app_id, r.environment, r.campaign_id`
 
 func FindDailyPerformance(ctx context.Context, q Querier, f models.SummaryFilter, days models.DayRange, zone string) ([]models.DailyPerformance, error) {
 	rows, err := q.Query(ctx, findDailyPerformanceSQL, days.Start, days.End, zone, days.FirstDay, days.LastDay,
@@ -57,7 +63,7 @@ func FindDailyPerformance(ctx context.Context, q Querier, f models.SummaryFilter
 	found, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (models.DailyPerformance, error) {
 		var p models.DailyPerformance
 		c := &p.Counts
-		err := row.Scan(&p.Day, &p.PublisherID, &p.AppID, &p.Environment, &p.CampaignID,
+		err := row.Scan(&p.Day, &p.PublisherID, &p.AppID, &p.AppName, &p.Environment, &p.CampaignID, &p.CampaignName,
 			&c.Served, &c.Impressions, &c.Starts, &c.Verified, &c.Reversed, &c.SpentPaise)
 		p.Day = time.Date(p.Day.Year(), p.Day.Month(), p.Day.Day(), 0, 0, 0, 0, time.UTC)
 		return p, err
