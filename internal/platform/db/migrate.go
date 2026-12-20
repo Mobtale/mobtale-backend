@@ -15,7 +15,7 @@ import (
 var migrationFiles embed.FS
 
 func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
-	if _, err := pool.Exec(ctx, createSchemaMigrationsTable); err != nil {
+	if err := createMigrationsTable(ctx, pool); err != nil {
 		return fmt.Errorf("create schema_migrations: %w", err)
 	}
 
