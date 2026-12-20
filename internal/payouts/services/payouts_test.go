@@ -38,7 +38,7 @@ func newTestPayouts(t *testing.T) (*services.Payouts, *ledgerservices.Ledger, *p
 		t.Fatal(err)
 	}
 	l := ledgerservices.NewLedger(pool)
-	return services.NewPayouts(pool, l), l, pool
+	return services.NewPayouts(pool, l, models.Settings{PageSizeDefault: 2, PageSizeMax: 3}), l, pool
 }
 
 // owedPublisher adds a publisher of this test's own whose users redeemed
