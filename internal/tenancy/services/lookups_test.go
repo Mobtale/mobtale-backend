@@ -63,3 +63,36 @@ func TestAppPlacementsListsOnlyThatAppOldestFirst(t *testing.T) {
 		t.Fatalf("unknown app: %v, %v; want an empty list", none, err)
 	}
 }
+
+func TestGetBrandPublisherAndApp(t *testing.T) {
+	tenancy, _ := newTestTenancy(t)
+	ctx := context.Background()
+	brand, err := tenancy.CreateBrand(ctx, "Mango Fizz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := mustApp(t, tenancy)
+
+	gotBrand, err := tenancy.GetBrand(ctx, brand.ID)
+	if err != nil || gotBrand.Name != "Mango Fizz" {
+		t.Fatalf("brand: %+v, %v", gotBrand, err)
+	}
+	gotApp, err := tenancy.GetApp(ctx, app.ID)
+	if err != nil || gotApp.Name != "Test App" || gotApp.PublisherID != app.PublisherID || gotApp.Platform != models.PlatformAndroid {
+		t.Fatalf("app: %+v, %v", gotApp, err)
+	}
+	gotPublisher, err := tenancy.GetPublisher(ctx, app.PublisherID)
+	if err != nil || gotPublisher.Name != "Test Publisher" {
+		t.Fatalf("publisher: %+v, %v", gotPublisher, err)
+	}
+
+	if _, err := tenancy.GetBrand(ctx, "brd_missing"); !errors.Is(err, models.ErrBrandNotFound) {
+		t.Fatalf("unknown brand: %v", err)
+	}
+	if _, err := tenancy.GetPublisher(ctx, "pub_missing"); !errors.Is(err, models.ErrPublisherNotFound) {
+		t.Fatalf("unknown publisher: %v", err)
+	}
+	if _, err := tenancy.GetApp(ctx, "app_missing"); !errors.Is(err, models.ErrAppNotFound) {
+		t.Fatalf("unknown app: %v", err)
+	}
+}
