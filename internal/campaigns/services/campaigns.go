@@ -13,9 +13,10 @@ type Campaigns struct {
 	placements models.PlacementLookup
 	// notifier is nil when webhooks are off.
 	notifier models.StopNotifier
+	held     models.HeldBudget
 	settings models.Settings
 }
 
-func NewCampaigns(pool *pgxpool.Pool, ledger *ledgerservices.Ledger, placements models.PlacementLookup, notifier models.StopNotifier, settings models.Settings) *Campaigns {
-	return &Campaigns{pool: pool, ledger: ledger, placements: placements, notifier: notifier, settings: settings}
+func NewCampaigns(pool *pgxpool.Pool, ledger *ledgerservices.Ledger, placements models.PlacementLookup, notifier models.StopNotifier, held models.HeldBudget, settings models.Settings) *Campaigns {
+	return &Campaigns{pool: pool, ledger: ledger, placements: placements, notifier: notifier, held: held, settings: settings}
 }

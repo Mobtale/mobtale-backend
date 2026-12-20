@@ -128,7 +128,7 @@ func buildTestServer(t *testing.T, adminToken string, sessionSettings sessionmod
 		webhookConfig.Webhooks = *webhookSettings
 	}
 	webhooks := app.NewWebhooks(pool, webhookConfig)
-	campaigns := campaignservices.NewCampaigns(pool, ledgerservices.NewLedger(pool), tenancy, app.NewCampaignStopNotices(webhooks), campaignmodels.Settings{
+	campaigns := campaignservices.NewCampaigns(pool, ledgerservices.NewLedger(pool), tenancy, app.NewCampaignStopNotices(webhooks), app.CampaignHeldBudget{}, campaignmodels.Settings{
 		CreditValuePaise: testCreditValuePaise,
 		DayLocation:      time.UTC,
 		PageSizeDefault:  testPageSizeDefault,

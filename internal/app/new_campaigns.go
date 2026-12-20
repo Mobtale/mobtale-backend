@@ -13,7 +13,7 @@ import (
 // The API and the worker build campaigns the same way.
 func newCampaigns(pool *pgxpool.Pool, tenancy *tenancyservices.Tenancy, cfg config.Config) *campaignservices.Campaigns {
 	notices := NewCampaignStopNotices(NewWebhooks(pool, cfg))
-	return campaignservices.NewCampaigns(pool, ledgerservices.NewLedger(pool), tenancy, notices, campaignmodels.Settings{
+	return campaignservices.NewCampaigns(pool, ledgerservices.NewLedger(pool), tenancy, notices, CampaignHeldBudget{}, campaignmodels.Settings{
 		CreditValuePaise: cfg.Credits.ValuePaise,
 		DayLocation:      cfg.Campaigns.DayLocation,
 		PageSizeDefault:  cfg.Admin.PageSizeDefault,

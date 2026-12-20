@@ -14,6 +14,14 @@ func expireCampaignsOnce(ctx context.Context, log *slog.Logger, campaigns *campa
 		return
 	}
 	if ended > 0 {
-		log.Info("expired campaigns ended and refunded", "ended", ended)
+		log.Info("expired campaigns ended", "ended", ended)
+	}
+	refunded, err := campaigns.RefundEndedCampaigns(ctx, batch)
+	if err != nil {
+		log.Error("refunding budget held back by ended campaigns failed", "error", err, "refunded", refunded)
+		return
+	}
+	if refunded > 0 {
+		log.Info("budget held back by ended campaigns refunded", "refunded", refunded)
 	}
 }
