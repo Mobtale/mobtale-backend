@@ -20,6 +20,7 @@ func writeTenancyError(w http.ResponseWriter, r *http.Request, log *slog.Logger,
 	case errors.Is(err, models.ErrPublisherNotFound),
 		errors.Is(err, models.ErrBrandNotFound),
 		errors.Is(err, models.ErrAppNotFound),
+		errors.Is(err, models.ErrPlacementNotFound),
 		errors.Is(err, models.ErrCredentialNotFound):
 		httpx.WriteError(w, r, http.StatusNotFound, "NOT_FOUND", err.Error(), false)
 	case errors.Is(err, models.ErrInvalidSecret):

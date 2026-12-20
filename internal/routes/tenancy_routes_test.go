@@ -138,3 +138,27 @@ func TestAdminListsTenantsWithoutSecrets(t *testing.T) {
 	wantError(t, s.do(http.MethodGet, "/v1/admin/brands?limit=0", testAdminToken, ""), http.StatusBadRequest, "INVALID_REQUEST")
 	wantError(t, s.do(http.MethodGet, "/v1/admin/publishers", "", ""), http.StatusUnauthorized, "INVALID_ADMIN_TOKEN")
 }
+
+func TestAdminShowsOneTenantOfEachKind(t *testing.T) {
+	s := newTestServer(t, testAdminToken)
+	brandID := s.mustCreate("/v1/admin/brands", `{"name":"Acme Foods"}`, "brandId")
+	publisherID := s.mustCreate("/v1/admin/publishers", `{"name":"Shoply"}`, "publisherId")
+	appID := s.mustCreate("/v1/admin/publishers/"+publisherID+"/apps", `{"name":"Shoply Web","platform":"web"}`, "appId")
+	placementID := s.mustCreate("/v1/admin/apps/"+appID+"/placements", `{"name":"Earn tab","gigTypes":["video_poll"]}`, "placementId")
+
+	cases := []struct{ path, field, want string }{
+		{"/v1/admin/brands/" + brandID, "name", "Acme Foods"},
+		{"/v1/admin/publishers/" + publisherID, "name", "Shoply"},
+		{"/v1/admin/apps/" + appID, "publisherId", publisherID},
+		{"/v1/admin/placements/" + placementID, "appId", appID},
+	}
+	for _, c := range cases {
+		res := s.do(http.MethodGet, c.path, testAdminToken, "")
+		if res.Status != http.StatusOK || res.Body[c.field] != c.want {
+			t.Fatalf("GET %s: %d %v, want %s %q", c.path, res.Status, res.Body, c.field, c.want)
+		}
+	}
+	for _, path := range []string{"/v1/admin/brands/brd_missing", "/v1/admin/publishers/pub_missing", "/v1/admin/apps/app_missing", "/v1/admin/placements/plc_missing"} {
+		wantError(t, s.do(http.MethodGet, path, testAdminToken, ""), http.StatusNotFound, "NOT_FOUND")
+	}
+}
