@@ -13,8 +13,8 @@ func newPerformanceResponse(report models.PerformanceReport) performanceResponse
 	rows := make([]performanceRowBody, 0, len(report.Rows))
 	for _, p := range report.Rows {
 		rows = append(rows, performanceRowBody{
-			Day: p.Day.Format(summaryDateLayout), PublisherID: p.PublisherID, AppID: p.AppID, Environment: p.Environment,
-			CampaignID: p.CampaignID, performanceCountsBody: newPerformanceCountsBody(p.Counts, report.ShowMoney),
+			Day: p.Day.Format(summaryDateLayout), PublisherID: p.PublisherID, AppID: p.AppID, AppName: p.AppName, Environment: p.Environment,
+			CampaignID: p.CampaignID, CampaignName: p.CampaignName, performanceCountsBody: newPerformanceCountsBody(p.Counts, report.ShowMoney),
 		})
 	}
 	return performanceResponse{

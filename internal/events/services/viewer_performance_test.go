@@ -28,7 +28,7 @@ func TestViewerPerformanceCountsEachStepOfTheFunnel(t *testing.T) {
 	today := utcDate(now)
 	filter := models.SummaryFilter{From: today, To: today, AppID: f.requester.AppID}
 	counts := models.PerformanceCounts{Served: 3, Impressions: 1, Starts: 3, Verified: 1, Reversed: 1, SpentPaise: 1000}
-	row := models.DailyPerformance{Day: today, PublisherID: f.requester.PublisherID, AppID: f.requester.AppID, Environment: "live", CampaignID: campaignID, Counts: counts}
+	row := models.DailyPerformance{Day: today, PublisherID: f.requester.PublisherID, AppID: f.requester.AppID, AppName: "Shoply Android", Environment: "live", CampaignID: campaignID, CampaignName: "Mango Fizz launch", Counts: counts}
 
 	view := func(v models.Viewer, filter models.SummaryFilter) models.PerformanceReport {
 		t.Helper()

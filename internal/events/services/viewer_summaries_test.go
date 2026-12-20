@@ -21,9 +21,9 @@ func TestViewerSummariesShowEachViewerOnlyItsOwnRows(t *testing.T) {
 
 	today := utcDate(now)
 	ownApp := models.SummaryFilter{From: today, To: today, AppID: f.requester.AppID}
-	initialized := models.DailySummary{Day: today, PublisherID: f.requester.PublisherID, AppID: f.requester.AppID, Environment: "live", Name: "sdk_initialized", Events: 1, Users: 1, Sessions: 1}
+	initialized := models.DailySummary{Day: today, PublisherID: f.requester.PublisherID, AppID: f.requester.AppID, AppName: "Shoply Android", Environment: "live", Name: "sdk_initialized", Events: 1, Users: 1, Sessions: 1}
 	impression := initialized
-	impression.CampaignID, impression.Name = campaignID, "gig_impression"
+	impression.CampaignID, impression.CampaignName, impression.Name = campaignID, "Mango Fizz launch", "gig_impression"
 
 	view := func(v models.Viewer, filter models.SummaryFilter) []models.DailySummary {
 		t.Helper()

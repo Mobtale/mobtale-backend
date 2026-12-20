@@ -27,8 +27,8 @@ func TestRollUpEventsCountsEachDayAndRebuildsIt(t *testing.T) {
 	filter := models.SummaryFilter{From: today, To: today, AppID: f.requester.AppID}
 	got := must(events.DailySummaries(ctx, filter))(t)
 	want := []models.DailySummary{
-		{Day: today, PublisherID: f.requester.PublisherID, AppID: f.requester.AppID, Environment: "live", Name: "sdk_initialized", Events: 2, Users: 2, Sessions: 2},
-		{Day: today, PublisherID: f.requester.PublisherID, AppID: f.requester.AppID, Environment: "live", CampaignID: campaignID, Name: "gig_impression", Events: 1, Users: 1, Sessions: 1},
+		{Day: today, PublisherID: f.requester.PublisherID, AppID: f.requester.AppID, AppName: "Shoply Android", Environment: "live", Name: "sdk_initialized", Events: 2, Users: 2, Sessions: 2},
+		{Day: today, PublisherID: f.requester.PublisherID, AppID: f.requester.AppID, AppName: "Shoply Android", Environment: "live", CampaignID: campaignID, CampaignName: "Mango Fizz launch", Name: "gig_impression", Events: 1, Users: 1, Sessions: 1},
 	}
 	assertSummaries(t, got, want)
 
@@ -72,7 +72,7 @@ func TestRollUpEventsUsesTheBusinessDayAndLeavesOlderDays(t *testing.T) {
 	row := func(day int, name string) models.DailySummary {
 		return models.DailySummary{
 			Day: time.Date(2030, 12, day, 0, 0, 0, 0, time.UTC), PublisherID: f.requester.PublisherID, AppID: f.requester.AppID,
-			Environment: "live", Name: name, Events: 1, Users: 1, Sessions: 1,
+			AppName: "Shoply Android", Environment: "live", Name: name, Events: 1, Users: 1, Sessions: 1,
 		}
 	}
 	assertSummaries(t, got, []models.DailySummary{row(10, "gig_abandoned"), row(16, "sdk_initialized"), row(17, "gig_impression")})
