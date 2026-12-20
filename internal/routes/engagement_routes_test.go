@@ -292,3 +292,34 @@ func TestEngagementsAreOffWithoutASigningKey(t *testing.T) {
 		t.Fatalf("engagement-sessions without a signing key: %d, want 404", rec.Code)
 	}
 }
+
+func TestStartedGigStillPaysAfterTheCampaignIsEnded(t *testing.T) {
+	s := newTestServer(t, testAdminToken)
+	targets := s.mustAdTargets()
+	campaignID := s.mustServingCampaign(targets.brandID, targets.placementID, 1000, 4)
+	gig := s.mustGig(targets.sessionToken, targets.placementID)
+	id, token := s.mustStart(targets.sessionToken, gig.deliveryID)
+
+	ended := s.do(http.MethodPost, "/v1/admin/campaigns/"+campaignID+"/end", testAdminToken, "")
+	if ended.Status != http.StatusOK || ended.Body["budgetPaise"] != 1000.0 || ended.Body["refundedAt"] != nil {
+		t.Fatalf("end: %d %v; want the started gig's 1000 kept back and the refund not finished", ended.Status, ended.Body)
+	}
+	res := s.complete(targets.sessionToken, id, token, gig.optionIDs[0], "k-1")
+	if res.Status != http.StatusOK || res.Body["creditsEarned"] != 4.0 {
+		t.Fatalf("complete after end: %d %v", res.Status, res.Body)
+	}
+	if budget := s.campaignBudget(campaignID); budget != 0 {
+		t.Fatalf("budget %v, want the kept-back price spent on the gig", budget)
+	}
+}
+
+func TestAnEndedCampaignCannotBeStarted(t *testing.T) {
+	s := newTestServer(t, testAdminToken)
+	targets := s.mustAdTargets()
+	campaignID := s.mustServingCampaign(targets.brandID, targets.placementID, 1000, 4)
+	gig := s.mustGig(targets.sessionToken, targets.placementID)
+	if res := s.do(http.MethodPost, "/v1/admin/campaigns/"+campaignID+"/end", testAdminToken, ""); res.Status != http.StatusOK {
+		t.Fatalf("end: %d %v", res.Status, res.Body)
+	}
+	wantError(t, s.startEngagement(targets.sessionToken, gig.deliveryID), http.StatusConflict, "CAMPAIGN_STATE_CONFLICT")
+}

@@ -65,7 +65,7 @@ func newFixture(t *testing.T) fixture {
 	placement := must(tenancy.CreatePlacement(ctx, application.ID, "Earn tab", []string{"video_poll"}))(t)
 	credential := must(tenancy.IssueAPICredential(ctx, application.ID, tenancymodels.EnvironmentLive))(t)
 
-	campaigns := campaignservices.NewCampaigns(pool, ledgerservices.NewLedger(pool), tenancy, nil, campaignmodels.Settings{
+	campaigns := campaignservices.NewCampaigns(pool, ledgerservices.NewLedger(pool), tenancy, nil, app.CampaignHeldBudget{}, campaignmodels.Settings{
 		CreditValuePaise: 100, DayLocation: time.UTC, PageSizeDefault: 20, PageSizeMax: 100,
 	})
 	placements := app.DecisioningPlacements{Tenancy: tenancy}

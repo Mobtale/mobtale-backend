@@ -33,6 +33,7 @@ type fixture struct {
 	ledger      *ledgerservices.Ledger
 	tenancy     *tenancyservices.Tenancy
 	campaigns   *services.Campaigns
+	held        *heldBudget
 	brandID     string
 	placementID string
 	appID       string
@@ -72,13 +73,14 @@ func newFixture(t *testing.T) fixture {
 		t.Fatal(err)
 	}
 	ledger := ledgerservices.NewLedger(pool)
-	campaigns := services.NewCampaigns(pool, ledger, tenancy, nil, models.Settings{
+	held := &heldBudget{brandID: brand.ID}
+	campaigns := services.NewCampaigns(pool, ledger, tenancy, nil, held, models.Settings{
 		CreditValuePaise: testCreditValuePaise,
 		DayLocation:      time.UTC,
 		PageSizeDefault:  testPageSizeDefault,
 		PageSizeMax:      testPageSizeMax,
 	})
-	return fixture{pool: pool, ledger: ledger, tenancy: tenancy, campaigns: campaigns, brandID: brand.ID, placementID: placement.ID, appID: app.ID}
+	return fixture{pool: pool, ledger: ledger, tenancy: tenancy, campaigns: campaigns, held: held, brandID: brand.ID, placementID: placement.ID, appID: app.ID}
 }
 
 func (f fixture) validInput() models.NewCampaign {
@@ -179,7 +181,7 @@ func (n *recordingNotifier) CampaignStopped(_ context.Context, _ pgx.Tx, s model
 
 // withNotifier is the fixture's campaigns, telling n about every stop.
 func (f fixture) withNotifier(n models.StopNotifier) *services.Campaigns {
-	return services.NewCampaigns(f.pool, f.ledger, f.tenancy, n, models.Settings{
+	return services.NewCampaigns(f.pool, f.ledger, f.tenancy, n, f.held, models.Settings{
 		CreditValuePaise: testCreditValuePaise,
 		DayLocation:      time.UTC,
 		PageSizeDefault:  testPageSizeDefault,
