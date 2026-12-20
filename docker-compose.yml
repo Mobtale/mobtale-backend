@@ -1,5 +1,8 @@
 # Local development stack: Postgres, Redis and S3-compatible storage.
 # Start it with `make db-up`; run the API with `make run` on your machine.
+# MinIO is opt-in (`docker compose --profile storage up -d`): nothing reads
+# storage yet, and the minio/minio image is no longer published on Docker Hub,
+# so pulling it by default broke `make setup`.
 # Passwords and ports come from .env (see .env.example). The defaults below are
 # for local development only.
 services:
@@ -25,6 +28,7 @@ services:
     ports: ["${MOBTALE_LOCAL_REDIS_PORT:-6379}:6379"]
 
   minio:
+    profiles: ["storage"]
     image: minio/minio:latest
     command: server /data --console-address ":9001"
     environment:

@@ -16,7 +16,7 @@ One repository, two binaries:
 Needs Go 1.24+ and Docker.
 
 ```bash
-make setup        # copies .env, runs go mod tidy, starts Postgres/Redis/MinIO
+make setup        # copies .env, runs go mod tidy, starts Postgres and Redis (MinIO: `--profile storage`)
 make test         # all tests, including the database-backed ledger tests
 make run          # API on http://localhost:8080
 curl localhost:8080/readyz
