@@ -31,8 +31,8 @@ func TestLoadReadsEnvFile(t *testing.T) {
 	if cfg.HTTP.WriteTimeout != 15*time.Second || cfg.Session.TTL != 15*time.Minute || cfg.Session.PerUserLimit != 10 {
 		t.Fatalf("WriteTimeout = %v, Session = %+v, want the defaults", cfg.HTTP.WriteTimeout, cfg.Session)
 	}
-	if cfg.SDK.MinVersion.Major != 1 || cfg.SDK.MinVersion.Minor != 0 || cfg.SDK.MinVersion.Patch != 0 {
-		t.Fatalf("SDK.MinVersion = %+v, want 1.0.0", cfg.SDK.MinVersion)
+	if cfg.SDK.MinVersion.Major != 0 || cfg.SDK.MinVersion.Minor != 1 || cfg.SDK.MinVersion.Patch != 0 {
+		t.Fatalf("SDK.MinVersion = %+v, want 0.1.0", cfg.SDK.MinVersion)
 	}
 	if cfg.SDK.DeprecatedBelow != nil {
 		t.Fatalf("SDK.DeprecatedBelow = %+v, want none", cfg.SDK.DeprecatedBelow)
