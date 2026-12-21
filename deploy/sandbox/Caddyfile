@@ -1,0 +1,28 @@
+# https for every sandbox host, with certificates from Let's Encrypt. Each
+# host needs a DNS A record pointing at this machine before Caddy starts.
+{
+	email {$ACME_EMAIL}
+}
+
+api.{$SANDBOX_DOMAIN} {
+	reverse_proxy api:8080
+}
+
+dashboard.{$SANDBOX_DOMAIN} {
+	reverse_proxy dashboard:3000
+}
+
+gigs.{$SANDBOX_DOMAIN} {
+	reverse_proxy gig-ui:8080
+}
+
+# The demo partner page, and the campaign's video and thumbnail from ./media.
+demo.{$SANDBOX_DOMAIN} {
+	handle_path /media/* {
+		root * /srv/media
+		file_server
+	}
+	handle {
+		reverse_proxy demo:5174
+	}
+}
