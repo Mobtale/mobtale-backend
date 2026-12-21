@@ -81,6 +81,7 @@ func RunAPI() int {
 		PartnerConfigs:   NewPartnerConfigs(pool, tenancy, cfg),
 		Payouts:          NewPayouts(pool, cfg.Admin),
 		Notices:          NewNotices(pool, cfg.Admin),
+		Support:          NewSupport(pool, cfg.Admin),
 		Webhooks:         webhooks,
 		MinSDKVersion:    cfg.SDK.MinVersion,
 		CORS:             httpx.NewCORSPolicy(cfg.Browser.AllowedOrigins, cfg.Browser.PreflightMaxAge),

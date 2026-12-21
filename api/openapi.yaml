@@ -1259,6 +1259,169 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
 
+  /v1/dashboard/support-tickets:
+    get:
+      tags: [admin]
+      operationId: listSupportTickets
+      summary: Support tickets the caller can see, most recently changed first
+      description: |
+        Brand and publisher users see their own brand's or publisher's tickets; super admins see every ticket.
+      security:
+        - adminToken: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/SupportTicketStatus"
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: cursor
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: One page of tickets
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportTicketPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    post:
+      tags: [admin]
+      operationId: openSupportTicket
+      summary: Open a support ticket for the caller's brand or publisher
+      description: |
+        Brand and publisher users only; super admins answer tickets and get `FORBIDDEN` here. Mobtale's team is told in its dashboard.
+      security:
+        - adminToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OpenSupportTicketRequest"
+      responses:
+        "201":
+          description: Ticket opened, with its first message
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportConversation"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/dashboard/support-tickets/{ticketId}:
+    get:
+      tags: [admin]
+      operationId: getSupportTicket
+      summary: A support ticket with its messages, oldest first
+      description: |
+        Another brand's or publisher's ticket reads as `NOT_FOUND`.
+      security:
+        - adminToken: []
+      parameters:
+        - $ref: "#/components/parameters/TicketId"
+      responses:
+        "200":
+          description: The ticket and its messages
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportConversation"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/dashboard/support-tickets/{ticketId}/messages:
+    post:
+      tags: [admin]
+      operationId: replyToSupportTicket
+      summary: Reply on a support ticket
+      description: |
+        A super admin's reply makes the ticket `answered` and tells the brand or publisher; a customer's reply makes it `open`, also when it was closed, and tells Mobtale.
+      security:
+        - adminToken: []
+      parameters:
+        - $ref: "#/components/parameters/TicketId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupportReplyRequest"
+      responses:
+        "201":
+          description: The ticket and all its messages
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportConversation"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/dashboard/support-tickets/{ticketId}/close:
+    post:
+      tags: [admin]
+      operationId: closeSupportTicket
+      summary: Close a support ticket
+      description: |
+        Either side may close it. Closing a closed ticket changes nothing.
+      security:
+        - adminToken: []
+      parameters:
+        - $ref: "#/components/parameters/TicketId"
+      responses:
+        "200":
+          description: The closed ticket
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportTicket"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
   /v1/dashboard/integration:
     get:
       tags: [admin]
@@ -3184,6 +3347,12 @@ components:
       required: true
       schema:
         type: string
+    TicketId:
+      name: ticketId
+      in: path
+      required: true
+      schema:
+        type: string
     AppId:
       name: appId
       in: path
@@ -3681,6 +3850,100 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Announcement"
+        nextCursor:
+          type: string
+
+    SupportTicketStatus:
+      type: string
+      enum: [open, answered, closed]
+
+    SupportTopic:
+      type: string
+      enum: [integration, payments, campaigns, account, other]
+
+    OpenSupportTicketRequest:
+      type: object
+      required: [subject, topic, body]
+      properties:
+        subject:
+          type: string
+          minLength: 1
+          maxLength: 150
+        topic:
+          $ref: "#/components/schemas/SupportTopic"
+        body:
+          type: string
+          minLength: 1
+          maxLength: 5000
+
+    SupportReplyRequest:
+      type: object
+      required: [body]
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 5000
+
+    SupportTicket:
+      type: object
+      required: [ticketId, ownerKind, ownerId, subject, topic, status, createdAt, updatedAt]
+      properties:
+        ticketId:
+          type: string
+        ownerKind:
+          type: string
+          enum: [brand, publisher]
+        ownerId:
+          type: string
+        subject:
+          type: string
+        topic:
+          $ref: "#/components/schemas/SupportTopic"
+        status:
+          $ref: "#/components/schemas/SupportTicketStatus"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    SupportMessage:
+      type: object
+      required: [messageId, authorName, fromMobtale, body, createdAt]
+      properties:
+        messageId:
+          type: string
+        authorName:
+          type: string
+        fromMobtale:
+          type: boolean
+        body:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    SupportConversation:
+      allOf:
+        - $ref: "#/components/schemas/SupportTicket"
+        - type: object
+          required: [messages]
+          properties:
+            messages:
+              type: array
+              items:
+                $ref: "#/components/schemas/SupportMessage"
+
+    SupportTicketPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupportTicket"
         nextCursor:
           type: string
 

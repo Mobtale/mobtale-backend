@@ -18,6 +18,7 @@ import (
 	"github.com/Mobtale/mobtale-backend/internal/platform/httpx"
 	redemptionhandlers "github.com/Mobtale/mobtale-backend/internal/redemption/handlers"
 	sessionhandlers "github.com/Mobtale/mobtale-backend/internal/session/handlers"
+	supporthandlers "github.com/Mobtale/mobtale-backend/internal/support/handlers"
 	tenancyhandlers "github.com/Mobtale/mobtale-backend/internal/tenancy/handlers"
 	verificationhandlers "github.com/Mobtale/mobtale-backend/internal/verification/handlers"
 	webhookhandlers "github.com/Mobtale/mobtale-backend/internal/webhooks/handlers"
@@ -125,6 +126,12 @@ func Build(log *slog.Logger, deps Dependencies) http.Handler {
 		mux.Handle("POST /v1/dashboard/notifications/read", anyRole(dashboardNotices.MarkRead))
 		mux.Handle("GET /v1/dashboard/announcements", anyRole(dashboardNotices.Announcements))
 		mux.Handle("POST /v1/admin/announcements", adminOnly(dashboardNotices.PostAnnouncement))
+		dashboardSupport := supporthandlers.NewDashboard(deps.Support, log, deps.MaxBodyBytes, supportCallerFrom)
+		mux.Handle("GET /v1/dashboard/support-tickets", anyRole(dashboardSupport.Tickets))
+		mux.Handle("POST /v1/dashboard/support-tickets", anyRole(dashboardSupport.OpenTicket))
+		mux.Handle("GET /v1/dashboard/support-tickets/{ticketId}", anyRole(dashboardSupport.Ticket))
+		mux.Handle("POST /v1/dashboard/support-tickets/{ticketId}/messages", anyRole(dashboardSupport.Reply))
+		mux.Handle("POST /v1/dashboard/support-tickets/{ticketId}/close", anyRole(dashboardSupport.CloseTicket))
 		mux.Handle("POST /v1/admin/dashboard-users", adminOnly(dashboard.CreateUser))
 		mux.Handle("GET /v1/admin/dashboard-users", adminOnly(dashboard.ListUsers))
 		mux.Handle("POST /v1/admin/dashboard-users/{userId}/disable", adminOnly(dashboard.DisableUser))
