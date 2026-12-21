@@ -14,4 +14,7 @@ type Events struct {
 	// MaxSummaryDays is the longest date range one admin request for daily
 	// event summaries may cover.
 	MaxSummaryDays int
+	// IntegrationRecentWindow is how far back a publisher's integration
+	// status counts the events its apps sent.
+	IntegrationRecentWindow time.Duration
 }

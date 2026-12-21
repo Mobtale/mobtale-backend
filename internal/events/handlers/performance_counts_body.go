@@ -11,12 +11,13 @@ type performanceCountsBody struct {
 	Starts      int64  `json:"starts"`
 	Verified    int64  `json:"verified"`
 	Reversed    int64  `json:"reversed"`
+	Rejected    int64  `json:"rejected"`
 	SpentPaise  *int64 `json:"spentPaise,omitempty"`
 	CPVEPaise   *int64 `json:"cpvePaise,omitempty"`
 }
 
 func newPerformanceCountsBody(c models.PerformanceCounts, showMoney bool) performanceCountsBody {
-	body := performanceCountsBody{Served: c.Served, Impressions: c.Impressions, Starts: c.Starts, Verified: c.Verified, Reversed: c.Reversed}
+	body := performanceCountsBody{Served: c.Served, Impressions: c.Impressions, Starts: c.Starts, Verified: c.Verified, Reversed: c.Reversed, Rejected: c.Rejected}
 	if !showMoney {
 		return body
 	}

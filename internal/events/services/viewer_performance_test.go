@@ -22,12 +22,13 @@ func TestViewerPerformanceCountsEachStepOfTheFunnel(t *testing.T) {
 	f.mustEngagement(t, deliveryOf(viewed.DeliveryToken), "verified")
 	f.mustEngagement(t, f.mustDelivery(t, f.mustRequester(t, "user-2")), "started")
 	f.mustEngagement(t, f.mustDelivery(t, f.mustRequester(t, "user-3")), "reversed")
+	f.mustEngagement(t, f.mustDelivery(t, f.mustRequester(t, "user-4")), "rejected")
 	now := time.Now()
 	must(events.RollUpEvents(ctx, now, time.Hour))(t)
 
 	today := utcDate(now)
 	filter := models.SummaryFilter{From: today, To: today, AppID: f.requester.AppID}
-	counts := models.PerformanceCounts{Served: 3, Impressions: 1, Starts: 3, Verified: 1, Reversed: 1, SpentPaise: 1000}
+	counts := models.PerformanceCounts{Served: 4, Impressions: 1, Starts: 4, Verified: 1, Reversed: 1, Rejected: 1, SpentPaise: 1000}
 	row := models.DailyPerformance{Day: today, PublisherID: f.requester.PublisherID, AppID: f.requester.AppID, AppName: "Shoply Android", Environment: "live", CampaignID: campaignID, CampaignName: "Mango Fizz launch", Counts: counts}
 
 	view := func(v models.Viewer, filter models.SummaryFilter) models.PerformanceReport {
@@ -105,6 +106,13 @@ func (f fixture) mustEngagement(t *testing.T, deliveryID, state string) {
 		t.Fatal(err)
 	}
 	if state == "started" {
+		return
+	}
+	if state == "rejected" {
+		if _, err := f.pool.Exec(ctx, `
+			UPDATE engagements SET status = 'rejected', completed_at = now(), rejection_reason = 'too_fast' WHERE id = $1`, id); err != nil {
+			t.Fatal(err)
+		}
 		return
 	}
 	if _, err := f.pool.Exec(ctx, `
