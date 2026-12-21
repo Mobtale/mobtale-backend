@@ -69,7 +69,7 @@ func TestPublisherReportsFollowARealEarningGig(t *testing.T) {
 	}
 
 	audience := s.do(http.MethodGet, "/v1/dashboard/reports/audience"+window, tokens.publisher, "")
-	if totals := audience.Body["totals"].(map[string]any); audience.Status != http.StatusOK || totals["usersReached"] != 1.0 || totals["usersVerified"] != 1.0 || totals["repeatUsers"] != 0.0 {
+	if totals := audience.Body["totals"].(map[string]any); audience.Status != http.StatusOK || totals["usersReached"] != 1.0 || totals["usersVerified"] != 1.0 || totals["repeatUsers"] != 0.0 || totals["activeUsers"] != 1.0 {
 		t.Fatalf("audience: %d %v", audience.Status, audience.Body)
 	}
 
@@ -122,6 +122,45 @@ func TestPublisherReportsFollowARealEarningGig(t *testing.T) {
 	wantError(t, s.do(http.MethodGet, "/v1/dashboard/engagements?status=pending", tokens.publisher, ""), http.StatusBadRequest, "INVALID_REQUEST")
 	wantError(t, s.do(http.MethodGet, "/v1/dashboard/redemptions?limit=0", tokens.publisher, ""), http.StatusBadRequest, "INVALID_REQUEST")
 	wantError(t, s.do(http.MethodGet, "/v1/dashboard/reports/delivery?from=today&to="+today, tokens.publisher, ""), http.StatusBadRequest, "INVALID_REQUEST")
+}
+
+func TestPartnerOrderTotalsReachTheCommerceReport(t *testing.T) {
+	s := newTestServer(t, testAdminToken)
+	targets := s.mustEarn(10)
+	tokens := s.mustDashboardTokens(targets)
+	today := time.Now().UTC().Format("2006-01-02")
+	window := "?from=" + today + "&to=" + today
+
+	bought := s.reserve(targets.secret, "user-42", "order-bought", "2")
+	if bought.Status != http.StatusCreated {
+		t.Fatalf("reserve: %d %v", bought.Status, bought.Body)
+	}
+	boughtID := bought.Body["redemptionId"].(string)
+	wantError(t, s.do(http.MethodPost, "/v1/redemptions/"+boughtID+"/confirm", targets.secret, `{"orderTotalPaise":0}`), http.StatusBadRequest, "INVALID_REQUEST")
+	wantError(t, s.do(http.MethodPost, "/v1/redemptions/"+boughtID+"/confirm", targets.secret, `{"orderTotalPaise":"5000"}`), http.StatusBadRequest, "INVALID_REQUEST")
+	for i, body := range []string{`{"orderTotalPaise":250000}`, `{"orderTotalPaise":999}`, ""} {
+		confirmed := s.do(http.MethodPost, "/v1/redemptions/"+boughtID+"/confirm", targets.secret, body)
+		if confirmed.Status != http.StatusOK || confirmed.Body["status"] != "confirmed" || confirmed.Body["orderTotalPaise"] != 250000.0 {
+			t.Fatalf("confirm %d: %d %v", i, confirmed.Status, confirmed.Body)
+		}
+	}
+	listed := itemsOf(t, s.do(http.MethodGet, "/v1/dashboard/redemptions?status=confirmed", tokens.publisher, ""))
+	if len(listed) != 1 || listed[0]["orderTotalPaise"] != 250000.0 {
+		t.Fatalf("confirmed redemptions: %v", listed)
+	}
+	commerce := s.do(http.MethodGet, "/v1/dashboard/reports/commerce"+window, tokens.publisher, "")
+	sales := commerce.Body["totals"].(map[string]any)
+	if commerce.Status != http.StatusOK || sales["confirmedRedemptions"] != 1.0 || sales["ordersWithTotal"] != 1.0 || sales["orderTotalPaise"] != 250000.0 ||
+		sales["redeemedPaise"] != 200.0 || sales["averageOrderPaise"] != 250000.0 || sales["creditShareBasisPoints"] != 8.0 || len(commerce.Body["days"].([]any)) != 1 {
+		t.Fatalf("commerce: %d %v", commerce.Status, commerce.Body)
+	}
+	if other := s.do(http.MethodGet, "/v1/dashboard/reports/commerce"+window, tokens.otherPublisher, ""); other.Body["totals"].(map[string]any)["confirmedRedemptions"] != 0.0 {
+		t.Fatalf("another publisher sees %v", other.Body)
+	}
+
+	for _, token := range []string{tokens.brand, testAdminToken} {
+		wantError(t, s.do(http.MethodGet, "/v1/dashboard/reports/commerce"+window, token, ""), http.StatusForbidden, "FORBIDDEN")
+	}
 }
 
 func TestPublisherBlocksACategoryAndItsBrandsStopServing(t *testing.T) {

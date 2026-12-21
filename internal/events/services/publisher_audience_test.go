@@ -18,14 +18,16 @@ func TestPublisherAudienceCountsDistinctUsers(t *testing.T) {
 	f.mustEngagement(t, f.mustSecondDelivery(t, first), "verified")
 	f.mustEngagement(t, f.mustDelivery(t, f.mustRequester(t, "user-2")), "started")
 	f.mustDelivery(t, f.mustRequester(t, "user-3"))
+	f.mustRequester(t, "user-4")
+	f.mustRequester(t, "user-4")
 
 	today := utcDate(time.Now())
 	report := must(events.PublisherAudience(ctx, f.requester.PublisherID, models.SummaryFilter{From: today, To: today}))(t)
-	want := models.AudienceTotals{UsersReached: 3, UsersStarted: 2, UsersVerified: 1, RepeatUsers: 1, Verified: 2}
+	want := models.AudienceTotals{UsersReached: 3, UsersStarted: 2, UsersVerified: 1, RepeatUsers: 1, Verified: 2, ActiveUsers: 4}
 	if report.Totals != want {
 		t.Fatalf("totals %+v, want %+v", report.Totals, want)
 	}
-	if len(report.Days) != 1 || report.Days[0].UsersReached != 3 || report.Days[0].UsersVerified != 1 || !report.Days[0].Day.Equal(today) {
+	if len(report.Days) != 1 || report.Days[0].UsersReached != 3 || report.Days[0].UsersVerified != 1 || report.Days[0].ActiveUsers != 4 || !report.Days[0].Day.Equal(today) {
 		t.Fatalf("days %+v", report.Days)
 	}
 	other := must(events.PublisherAudience(ctx, "pub_someone_else", models.SummaryFilter{From: today, To: today}))(t)

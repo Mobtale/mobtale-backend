@@ -53,6 +53,7 @@ func RunAPI() int {
 		RateWindow:   cfg.Session.RateWindow,
 		PerAppLimit:  cfg.Session.PerAppLimit,
 		PerUserLimit: cfg.Session.PerUserLimit,
+		DayZone:      cfg.Campaigns.DayLocation.String(),
 	})
 	webhooks := NewWebhooks(pool, cfg)
 	if webhooks == nil {

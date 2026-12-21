@@ -11,7 +11,7 @@ import (
 
 // A nil after ($4) starts at the newest.
 const listPublisherRedemptionsSQL = `
-	SELECT id, order_ref, environment, amount_credits, amount_paise, status, created_at, decided_at
+	SELECT id, order_ref, environment, amount_credits, amount_paise, order_total_paise, status, created_at, decided_at
 	FROM redemptions
 	WHERE publisher_id = $1
 	  AND ($2 = '' OR status = $2)
@@ -32,7 +32,7 @@ func ListPublisherRedemptions(ctx context.Context, q Querier, f models.Transacti
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (models.PublisherRedemption, error) {
 		var r models.PublisherRedemption
-		err := row.Scan(&r.ID, &r.OrderRef, &r.Environment, &r.AmountCredits, &r.AmountPaise, &r.Status, &r.CreatedAt, &r.DecidedAt)
+		err := row.Scan(&r.ID, &r.OrderRef, &r.Environment, &r.AmountCredits, &r.AmountPaise, &r.OrderTotalPaise, &r.Status, &r.CreatedAt, &r.DecidedAt)
 		return r, err
 	})
 }

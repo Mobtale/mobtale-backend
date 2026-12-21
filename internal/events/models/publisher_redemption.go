@@ -9,7 +9,9 @@ type PublisherRedemption struct {
 	Environment   string
 	AmountCredits int64
 	AmountPaise   int64
-	Status        string
-	CreatedAt     time.Time
-	DecidedAt     *time.Time
+	// Set when the partner sent the order's total on confirming.
+	OrderTotalPaise *int64
+	Status          string
+	CreatedAt       time.Time
+	DecidedAt       *time.Time
 }

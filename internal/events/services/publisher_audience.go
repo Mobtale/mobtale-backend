@@ -10,7 +10,8 @@ import (
 )
 
 // PublisherAudience counts the distinct users a publisher's apps reached and
-// engaged in f, over the whole range and day by day.
+// engaged in f, over the whole range and day by day, and how many opened an
+// SDK session at all.
 func (s *Events) PublisherAudience(ctx context.Context, publisherID string, f models.SummaryFilter) (models.AudienceReport, error) {
 	scoped := rules.ScopeSummaryFilter(f, models.Viewer{PublisherID: publisherID})
 	if err := rules.CheckSummaryFilter(scoped, s.settings.MaxSummaryDays); err != nil {
@@ -25,5 +26,13 @@ func (s *Events) PublisherAudience(ctx context.Context, publisherID string, f mo
 	if err != nil {
 		return models.AudienceReport{}, fmt.Errorf("find daily audience: %w", err)
 	}
-	return models.AudienceReport{Filter: scoped, Days: daily, Totals: totals}, nil
+	active, err := repository.FindDailyActiveUsers(ctx, s.pool, scoped)
+	if err != nil {
+		return models.AudienceReport{}, fmt.Errorf("find daily active users: %w", err)
+	}
+	totals.ActiveUsers, err = repository.FindActiveUsersTotal(ctx, s.pool, scoped)
+	if err != nil {
+		return models.AudienceReport{}, fmt.Errorf("find active users: %w", err)
+	}
+	return models.AudienceReport{Filter: scoped, Days: rules.MergeActiveUsers(daily, active), Totals: totals}, nil
 }
