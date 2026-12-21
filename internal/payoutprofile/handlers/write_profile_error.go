@@ -13,7 +13,7 @@ import (
 // and the log.
 func writeProfileError(w http.ResponseWriter, r *http.Request, log *slog.Logger, err error) {
 	switch {
-	case errors.Is(err, httpx.ErrInvalidJSON), errors.Is(err, models.ErrInvalidAccountHolder), errors.Is(err, models.ErrInvalidAccountNumber),
+	case errors.Is(err, httpx.ErrInvalidJSON), errors.Is(err, models.ErrInvalidAccountHolder), errors.Is(err, models.ErrInvalidAddress), errors.Is(err, models.ErrInvalidAccountNumber),
 		errors.Is(err, models.ErrInvalidIFSC), errors.Is(err, models.ErrInvalidPAN), errors.Is(err, models.ErrInvalidGSTIN):
 		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_REQUEST", err.Error(), false)
 	case errors.Is(err, models.ErrNotOwner):

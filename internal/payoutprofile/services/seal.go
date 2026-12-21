@@ -24,7 +24,7 @@ func (s *PayoutProfiles) seal(editor models.Editor, c models.ProfileChange, now 
 		}
 	}
 	return models.SealedProfile{
-		PublisherID: publisher, AccountHolderName: c.AccountHolderName,
+		PublisherID: publisher, AccountHolderName: c.AccountHolderName, RegisteredAddress: c.RegisteredAddress,
 		AccountNumberSealed: account, AccountLast4: rules.LastCharacters(c.AccountNumber), IFSC: c.IFSC,
 		PANSealed: pan, PANLast4: rules.LastCharacters(c.PAN), GSTINSealed: gstin, GSTINLast4: rules.LastCharacters(c.GSTIN),
 		KeyVersion: s.settings.KeyVersion, UpdatedAt: now, UpdatedBy: editor.UserID,

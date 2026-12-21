@@ -18,6 +18,7 @@ func (d *Dashboard) SetProfile(w http.ResponseWriter, r *http.Request) {
 	}
 	var req struct {
 		AccountHolderName string `json:"accountHolderName"`
+		RegisteredAddress string `json:"registeredAddress"`
 		AccountNumber     string `json:"accountNumber"`
 		IFSC              string `json:"ifsc"`
 		PAN               string `json:"pan"`
@@ -28,7 +29,7 @@ func (d *Dashboard) SetProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	masked, err := d.profiles.Set(r.Context(), editor, models.ProfileChange{
-		AccountHolderName: req.AccountHolderName, AccountNumber: req.AccountNumber, IFSC: req.IFSC, PAN: req.PAN, GSTIN: req.GSTIN,
+		AccountHolderName: req.AccountHolderName, RegisteredAddress: req.RegisteredAddress, AccountNumber: req.AccountNumber, IFSC: req.IFSC, PAN: req.PAN, GSTIN: req.GSTIN,
 	}, time.Now())
 	if err != nil {
 		writeProfileError(w, r, d.log, err)

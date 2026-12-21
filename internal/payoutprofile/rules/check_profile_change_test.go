@@ -8,12 +8,12 @@ import (
 )
 
 func validChange() models.ProfileChange {
-	return models.ProfileChange{AccountHolderName: " Shoply   Media ", AccountNumber: "0001-2345 6789", IFSC: "test0abc123", PAN: "abcde1234f", GSTIN: "27abcde1234f1z5"}
+	return models.ProfileChange{AccountHolderName: " Shoply   Media ", RegisteredAddress: "12 Test Lane,\n  Siliguri 734001", AccountNumber: "0001-2345 6789", IFSC: "test0abc123", PAN: "abcde1234f", GSTIN: "27abcde1234f1z5"}
 }
 
 func TestCheckProfileChangeTidiesAValidChange(t *testing.T) {
 	got, err := CheckProfileChange(validChange())
-	want := models.ProfileChange{AccountHolderName: "Shoply Media", AccountNumber: "000123456789", IFSC: "TEST0ABC123", PAN: "ABCDE1234F", GSTIN: "27ABCDE1234F1Z5"}
+	want := models.ProfileChange{AccountHolderName: "Shoply Media", RegisteredAddress: "12 Test Lane, Siliguri 734001", AccountNumber: "000123456789", IFSC: "TEST0ABC123", PAN: "ABCDE1234F", GSTIN: "27ABCDE1234F1Z5"}
 	if err != nil || got != want {
 		t.Fatalf("got %+v, %v", got, err)
 	}
@@ -32,6 +32,7 @@ func TestCheckProfileChangeRefusesEachBadDetail(t *testing.T) {
 	}{
 		{"short name", func(c *models.ProfileChange) { c.AccountHolderName = "S" }, models.ErrInvalidAccountHolder},
 		{"control in name", func(c *models.ProfileChange) { c.AccountHolderName = "Shop\x00ly" }, models.ErrInvalidAccountHolder},
+		{"short address", func(c *models.ProfileChange) { c.RegisteredAddress = "Siliguri" }, models.ErrInvalidAddress},
 		{"letters in account", func(c *models.ProfileChange) { c.AccountNumber = "0001234567AB" }, models.ErrInvalidAccountNumber},
 		{"short account", func(c *models.ProfileChange) { c.AccountNumber = "12345678" }, models.ErrInvalidAccountNumber},
 		{"long account", func(c *models.ProfileChange) { c.AccountNumber = "1234567890123456789" }, models.ErrInvalidAccountNumber},

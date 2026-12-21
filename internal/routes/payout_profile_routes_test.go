@@ -9,7 +9,7 @@ import (
 
 // Made-up details in the shape of Indian bank and tax numbers.
 const (
-	testPayoutProfile = `{"accountHolderName":"Shoply  Media Pvt Ltd","accountNumber":"0001 2345 6789","ifsc":"test0abc123","pan":"abcde1234f","gstin":"27ABCDE1234F1Z5"}`
+	testPayoutProfile = `{"accountHolderName":"Shoply  Media Pvt Ltd","registeredAddress":"12 Test Lane, Siliguri 734001","accountNumber":"0001 2345 6789","ifsc":"test0abc123","pan":"abcde1234f","gstin":"27ABCDE1234F1Z5"}`
 	testAccountNumber = "000123456789"
 )
 
@@ -45,7 +45,7 @@ func TestAnOwnerSetsPayoutDetailsThatOnlyMobtaleSeesInFull(t *testing.T) {
 	saved := s.do(http.MethodPut, "/v1/dashboard/payout-profile", owner, testPayoutProfile)
 	if saved.Status != http.StatusOK || saved.Body["accountNumberLast4"] != "6789" || saved.Body["ifsc"] != "TEST0ABC123" ||
 		saved.Body["panLast4"] != "234F" || saved.Body["gstinLast4"] != "F1Z5" ||
-		saved.Body["accountHolderName"] != "Shoply Media Pvt Ltd" || saved.Body["updatedByName"] != "Shoply team" {
+		saved.Body["accountHolderName"] != "Shoply Media Pvt Ltd" || saved.Body["registeredAddress"] != "12 Test Lane, Siliguri 734001" || saved.Body["updatedByName"] != "Shoply team" {
 		t.Fatalf("save: %d %v", saved.Status, saved.Body)
 	}
 	for _, token := range []string{owner, editor, viewer} {

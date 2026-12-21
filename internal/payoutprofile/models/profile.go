@@ -7,6 +7,7 @@ import "time"
 type Profile struct {
 	PublisherID       string
 	AccountHolderName string
+	RegisteredAddress string
 	AccountNumber     string
 	IFSC              string
 	PAN               string

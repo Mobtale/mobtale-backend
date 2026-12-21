@@ -34,7 +34,7 @@ func (s *PayoutProfiles) Reveal(ctx context.Context, publisherID string) (models
 		}
 	}
 	return models.Profile{
-		PublisherID: publisherID, AccountHolderName: p.AccountHolderName, AccountNumber: account, IFSC: p.IFSC,
+		PublisherID: publisherID, AccountHolderName: p.AccountHolderName, RegisteredAddress: p.RegisteredAddress, AccountNumber: account, IFSC: p.IFSC,
 		PAN: pan, GSTIN: gstin, UpdatedAt: p.UpdatedAt, UpdatedByName: p.UpdatedByName,
 	}, nil
 }

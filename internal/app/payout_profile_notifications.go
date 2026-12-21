@@ -25,7 +25,7 @@ func (n PayoutProfileNotifications) ProfileChanged(ctx context.Context, tx pgx.T
 		Kind:      noticemodels.KindPayoutDetails,
 		Title:     "Your payout details were changed",
 		Body:      c.ChangedBy + " changed the bank and tax details Mobtale pays you with. If nobody on your team meant to, contact Mobtale support.",
-		Link:      "/publisher/payout-details",
+		Link:      "/publisher/earnings?tab=profile",
 		DedupeKey: key,
 	}, c.ChangedAt)
 	if err != nil {

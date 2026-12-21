@@ -9,6 +9,7 @@ import (
 type revealedResponse struct {
 	PublisherID       string    `json:"publisherId"`
 	AccountHolderName string    `json:"accountHolderName"`
+	RegisteredAddress string    `json:"registeredAddress"`
 	AccountNumber     string    `json:"accountNumber"`
 	IFSC              string    `json:"ifsc"`
 	PAN               string    `json:"pan"`
@@ -19,7 +20,7 @@ type revealedResponse struct {
 
 func newRevealedResponse(p models.Profile) revealedResponse {
 	return revealedResponse{
-		PublisherID: p.PublisherID, AccountHolderName: p.AccountHolderName, AccountNumber: p.AccountNumber, IFSC: p.IFSC,
+		PublisherID: p.PublisherID, AccountHolderName: p.AccountHolderName, RegisteredAddress: p.RegisteredAddress, AccountNumber: p.AccountNumber, IFSC: p.IFSC,
 		PAN: p.PAN, GSTIN: p.GSTIN, UpdatedAt: p.UpdatedAt, UpdatedByName: p.UpdatedByName,
 	}
 }

@@ -21,6 +21,7 @@ var (
 func CheckProfileChange(c models.ProfileChange) (models.ProfileChange, error) {
 	tidy := models.ProfileChange{
 		AccountHolderName: strings.Join(strings.Fields(c.AccountHolderName), " "),
+		RegisteredAddress: strings.Join(strings.Fields(c.RegisteredAddress), " "),
 		AccountNumber:     withoutSpaces(c.AccountNumber),
 		IFSC:              strings.ToUpper(withoutSpaces(c.IFSC)),
 		PAN:               strings.ToUpper(withoutSpaces(c.PAN)),
@@ -29,6 +30,9 @@ func CheckProfileChange(c models.ProfileChange) (models.ProfileChange, error) {
 	if n := utf8.RuneCountInString(tidy.AccountHolderName); n < models.MinAccountHolderLength || n > models.MaxAccountHolderLength ||
 		strings.IndexFunc(tidy.AccountHolderName, unicode.IsControl) >= 0 {
 		return models.ProfileChange{}, models.ErrInvalidAccountHolder
+	}
+	if n := utf8.RuneCountInString(tidy.RegisteredAddress); n < models.MinAddressLength || n > models.MaxAddressLength {
+		return models.ProfileChange{}, models.ErrInvalidAddress
 	}
 	if !accountNumberPattern.MatchString(tidy.AccountNumber) {
 		return models.ProfileChange{}, models.ErrInvalidAccountNumber

@@ -4088,7 +4088,7 @@ components:
 
     SetPayoutProfileRequest:
       type: object
-      required: [accountHolderName, accountNumber, ifsc, pan]
+      required: [accountHolderName, registeredAddress, accountNumber, ifsc, pan]
       additionalProperties: false
       properties:
         accountHolderName:
@@ -4096,6 +4096,10 @@ components:
           minLength: 2
           maxLength: 120
           description: As the bank has it.
+        registeredAddress:
+          type: string
+          minLength: 10
+          maxLength: 300
         accountNumber:
           type: string
           description: 9 to 18 digits.
@@ -4111,10 +4115,11 @@ components:
 
     MaskedPayoutProfile:
       type: object
-      required: [publisherId, accountHolderName, accountNumberLast4, ifsc, panLast4, updatedAt, updatedByName]
+      required: [publisherId, accountHolderName, registeredAddress, accountNumberLast4, ifsc, panLast4, updatedAt, updatedByName]
       properties:
         publisherId: {type: string}
         accountHolderName: {type: string}
+        registeredAddress: {type: string}
         accountNumberLast4: {type: string}
         ifsc: {type: string}
         panLast4: {type: string}
@@ -4126,10 +4131,11 @@ components:
 
     RevealedPayoutProfile:
       type: object
-      required: [publisherId, accountHolderName, accountNumber, ifsc, pan, updatedAt, updatedByName]
+      required: [publisherId, accountHolderName, registeredAddress, accountNumber, ifsc, pan, updatedAt, updatedByName]
       properties:
         publisherId: {type: string}
         accountHolderName: {type: string}
+        registeredAddress: {type: string}
         accountNumber: {type: string}
         ifsc: {type: string}
         pan: {type: string}

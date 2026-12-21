@@ -7,6 +7,7 @@ import "time"
 type SealedProfile struct {
 	PublisherID         string
 	AccountHolderName   string
+	RegisteredAddress   string
 	AccountNumberSealed []byte
 	AccountLast4        string
 	IFSC                string

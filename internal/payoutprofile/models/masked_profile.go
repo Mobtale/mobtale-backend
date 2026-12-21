@@ -7,6 +7,7 @@ import "time"
 type MaskedProfile struct {
 	PublisherID       string
 	AccountHolderName string
+	RegisteredAddress string
 	AccountLast4      string
 	IFSC              string
 	PANLast4          string
