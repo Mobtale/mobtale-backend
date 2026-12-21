@@ -32,6 +32,9 @@ func TestPublisherEarningsReadTheShareTheLedgerBooked(t *testing.T) {
 	if row.PlacementName != "Earn tab" || row.CampaignName != "Mango Fizz launch" || row.BrandName != "Mango Fizz" || row.AppName != "Shoply Android" {
 		t.Fatalf("row %+v", row)
 	}
+	if len(report.Days) != 1 || report.Days[0].Counts != want || len(report.Placements) != 1 || report.Placements[0].PlacementID != f.placementID || report.Placements[0].Counts != want {
+		t.Fatalf("days %+v, placements %+v", report.Days, report.Placements)
+	}
 	if other := must(events.PublisherEarnings(ctx, "pub_someone_else", models.SummaryFilter{From: today, To: today}))(t); len(other.Rows) != 0 {
 		t.Fatalf("another publisher sees %+v", other.Rows)
 	}

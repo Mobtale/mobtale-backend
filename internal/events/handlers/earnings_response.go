@@ -2,11 +2,26 @@ package handlers
 
 import "github.com/Mobtale/mobtale-backend/internal/events/models"
 
+type earningsDayBody struct {
+	Day string `json:"day"`
+	earningsCountsBody
+}
+
+type earningsPlacementBody struct {
+	AppID         string `json:"appId"`
+	AppName       string `json:"appName"`
+	PlacementID   string `json:"placementId"`
+	PlacementName string `json:"placementName"`
+	earningsCountsBody
+}
+
 type earningsResponse struct {
-	From   string             `json:"from"`
-	To     string             `json:"to"`
-	Totals earningsCountsBody `json:"totals"`
-	Rows   []earningsRowBody  `json:"rows"`
+	From       string                  `json:"from"`
+	To         string                  `json:"to"`
+	Totals     earningsCountsBody      `json:"totals"`
+	Days       []earningsDayBody       `json:"days"`
+	Placements []earningsPlacementBody `json:"placements"`
+	Rows       []earningsRowBody       `json:"rows"`
 }
 
 func newEarningsResponse(report models.EarningsReport) earningsResponse {
@@ -18,8 +33,18 @@ func newEarningsResponse(report models.EarningsReport) earningsResponse {
 			CampaignName: e.CampaignName, BrandName: e.BrandName, earningsCountsBody: newEarningsCountsBody(e.Counts),
 		})
 	}
+	days := make([]earningsDayBody, 0, len(report.Days))
+	for _, d := range report.Days {
+		days = append(days, earningsDayBody{Day: d.Day.Format(summaryDateLayout), earningsCountsBody: newEarningsCountsBody(d.Counts)})
+	}
+	placements := make([]earningsPlacementBody, 0, len(report.Placements))
+	for _, p := range report.Placements {
+		placements = append(placements, earningsPlacementBody{
+			AppID: p.AppID, AppName: p.AppName, PlacementID: p.PlacementID, PlacementName: p.PlacementName, earningsCountsBody: newEarningsCountsBody(p.Counts),
+		})
+	}
 	return earningsResponse{
 		From: report.Filter.From.Format(summaryDateLayout), To: report.Filter.To.Format(summaryDateLayout),
-		Totals: newEarningsCountsBody(report.Totals), Rows: rows,
+		Totals: newEarningsCountsBody(report.Totals), Days: days, Placements: placements, Rows: rows,
 	}
 }
