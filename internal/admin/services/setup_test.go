@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"golang.org/x/crypto/bcrypt"
+
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Mobtale/mobtale-backend/internal/admin/models"
@@ -40,6 +42,8 @@ func newTestAdmin(t *testing.T) (*services.Admin, *pgxpool.Pool) {
 	}
 	return services.NewAdmin(pool, models.Settings{
 		BootstrapToken: testBootstrapToken, PageSizeDefault: testPageSizeDefault, PageSizeMax: testPageSizeMax,
+		SessionTTL: time.Hour, InviteTTL: time.Hour, SignInMaxFailures: 3, SignInLockout: time.Minute,
+		PasswordCost: bcrypt.MinCost,
 	}), pool
 }
 

@@ -11,5 +11,8 @@ import (
 func NewAdmin(pool *pgxpool.Pool, cfg config.Admin) *adminservices.Admin {
 	return adminservices.NewAdmin(pool, adminmodels.Settings{
 		BootstrapToken: cfg.Token, PageSizeDefault: cfg.PageSizeDefault, PageSizeMax: cfg.PageSizeMax,
+		SessionTTL: cfg.SessionTTL, InviteTTL: cfg.InviteTTL,
+		SignInMaxFailures: cfg.SignInMaxFailures, SignInLockout: cfg.SignInLockout,
+		PasswordCost: passwordCost,
 	})
 }

@@ -81,6 +81,18 @@ func Build(log *slog.Logger, deps Dependencies) http.Handler {
 		publisherOnly := func(h http.HandlerFunc) http.Handler {
 			return dashboard.Require([]string{adminmodels.RolePublisher}, h)
 		}
+		brandOrPublisher := func(h http.HandlerFunc) http.Handler {
+			return dashboard.Require([]string{adminmodels.RoleBrand, adminmodels.RolePublisher}, h)
+		}
+		mux.HandleFunc("POST /v1/auth/sign-in", dashboard.SignIn)
+		mux.HandleFunc("POST /v1/auth/accept-invite", dashboard.AcceptInvite)
+		mux.HandleFunc("POST /v1/auth/sign-out", dashboard.SignOut)
+		mux.Handle("POST /v1/dashboard/me/password", dashboard.RequireSelf([]string{adminmodels.RoleSuperAdmin, adminmodels.RoleBrand, adminmodels.RolePublisher}, dashboard.ChangePassword))
+		mux.Handle("GET /v1/dashboard/team", brandOrPublisher(dashboard.Team))
+		mux.Handle("POST /v1/dashboard/team/invites", brandOrPublisher(dashboard.InviteTeammate))
+		mux.Handle("PUT /v1/dashboard/team/{userId}/role", brandOrPublisher(dashboard.SetTeammateRole))
+		mux.Handle("POST /v1/dashboard/team/{userId}/disable", brandOrPublisher(dashboard.DisableTeammate))
+		mux.Handle("POST /v1/dashboard/team/{userId}/invite", brandOrPublisher(dashboard.ReinviteTeammate))
 		mux.Handle("GET /v1/dashboard/me", anyRole(dashboard.Me))
 		dashboardCampaigns := campaignhandlers.NewDashboard(deps.Campaigns, log, campaignsViewerFrom)
 		mux.Handle("GET /v1/dashboard/campaigns", brandOrAdmin(dashboardCampaigns.List))
@@ -132,6 +144,7 @@ func Build(log *slog.Logger, deps Dependencies) http.Handler {
 		mux.Handle("GET /v1/dashboard/support-tickets/{ticketId}", anyRole(dashboardSupport.Ticket))
 		mux.Handle("POST /v1/dashboard/support-tickets/{ticketId}/messages", anyRole(dashboardSupport.Reply))
 		mux.Handle("POST /v1/dashboard/support-tickets/{ticketId}/close", anyRole(dashboardSupport.CloseTicket))
+		mux.Handle("POST /v1/admin/invites", adminOnly(dashboard.CreateInvite))
 		mux.Handle("POST /v1/admin/dashboard-users", adminOnly(dashboard.CreateUser))
 		mux.Handle("GET /v1/admin/dashboard-users", adminOnly(dashboard.ListUsers))
 		mux.Handle("POST /v1/admin/dashboard-users/{userId}/disable", adminOnly(dashboard.DisableUser))

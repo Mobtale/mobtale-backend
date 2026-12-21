@@ -7,4 +7,6 @@ type Actor struct {
 	Role        string
 	BrandID     string
 	PublisherID string
+	// TeamRole is owner, editor or viewer within the brand or publisher.
+	TeamRole string
 }
