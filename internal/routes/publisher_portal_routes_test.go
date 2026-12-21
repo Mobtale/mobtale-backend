@@ -3,6 +3,7 @@ package routes_test
 import (
 	"net/http"
 	"testing"
+	"time"
 )
 
 func TestPublisherSeesItsOwnAppsCampaignsAndIntegration(t *testing.T) {
@@ -53,4 +54,72 @@ func TestPublisherSeesItsOwnAppsCampaignsAndIntegration(t *testing.T) {
 			wantError(t, s.do(http.MethodGet, path, token, ""), http.StatusForbidden, "FORBIDDEN")
 		}
 	}
+}
+
+func TestPublisherReportsFollowARealEarningGig(t *testing.T) {
+	s := newTestServer(t, testAdminToken)
+	targets := s.mustEarn(10)
+	tokens := s.mustDashboardTokens(targets)
+	today := time.Now().UTC().Format("2006-01-02")
+	window := "?from=" + today + "&to=" + today
+
+	delivery := s.do(http.MethodGet, "/v1/dashboard/reports/delivery"+window, tokens.publisher, "")
+	if totals := delivery.Body["totals"].(map[string]any); delivery.Status != http.StatusOK || totals["requests"] != 1.0 || totals["filled"] != 1.0 || totals["served"] != 1.0 {
+		t.Fatalf("delivery: %d %v", delivery.Status, delivery.Body)
+	}
+
+	audience := s.do(http.MethodGet, "/v1/dashboard/reports/audience"+window, tokens.publisher, "")
+	if totals := audience.Body["totals"].(map[string]any); audience.Status != http.StatusOK || totals["usersReached"] != 1.0 || totals["usersVerified"] != 1.0 || totals["repeatUsers"] != 0.0 {
+		t.Fatalf("audience: %d %v", audience.Status, audience.Body)
+	}
+
+	payable := s.do(http.MethodGet, "/v1/dashboard/earnings", tokens.publisher, "")
+	share := payable.Body["revenueSharePaise"].(float64)
+	earnings := s.do(http.MethodGet, "/v1/dashboard/reports/earnings"+window, tokens.publisher, "")
+	totals := earnings.Body["totals"].(map[string]any)
+	if earnings.Status != http.StatusOK || share <= 0 || totals["earnedPaise"] != share || totals["verified"] != 1.0 {
+		t.Fatalf("earnings: %d %v against the publisher's share of %v", earnings.Status, earnings.Body, share)
+	}
+
+	engagements := itemsOf(t, s.do(http.MethodGet, "/v1/dashboard/engagements", tokens.publisher, ""))
+	if len(engagements) != 1 || engagements[0]["status"] != "verified" || engagements[0]["earnedPaise"] != share || engagements[0]["rejectionReason"] != nil {
+		t.Fatalf("engagements: %v", engagements)
+	}
+	reserved := s.reserve(targets.secret, "user-42", "order-portal", "1")
+	if reserved.Status != http.StatusCreated {
+		t.Fatalf("reserve: %d %v", reserved.Status, reserved.Body)
+	}
+	if res := s.do(http.MethodPost, "/v1/redemptions/"+reserved.Body["redemptionId"].(string)+"/cancel", targets.secret, ""); res.Status != http.StatusOK {
+		t.Fatalf("cancel: %d %v", res.Status, res.Body)
+	}
+	redemptions := itemsOf(t, s.do(http.MethodGet, "/v1/dashboard/redemptions?status=cancelled", tokens.publisher, ""))
+	if len(redemptions) != 1 || redemptions[0]["orderRef"] != "order-portal" || redemptions[0]["amountCredits"] != 1.0 || redemptions[0]["decidedAt"] == nil {
+		t.Fatalf("redemptions: %v", redemptions)
+	}
+
+	if res := s.reverseEngagement(engagements[0]["engagementId"].(string), "fraud"); res.Status != http.StatusOK {
+		t.Fatalf("reverse: %d %v", res.Status, res.Body)
+	}
+	reversed := itemsOf(t, s.do(http.MethodGet, "/v1/dashboard/engagements?status=reversed", tokens.publisher, ""))
+	if len(reversed) != 1 || reversed[0]["reversalReason"] != "fraud" || reversed[0]["earnedPaise"] != share {
+		t.Fatalf("reversed engagements: %v", reversed)
+	}
+	after := s.do(http.MethodGet, "/v1/dashboard/reports/earnings"+window, tokens.publisher, "").Body["totals"].(map[string]any)
+	if after["earnedPaise"] != 0.0 || after["reversedPaise"] != share || after["reversed"] != 1.0 {
+		t.Fatalf("earnings after the reversal: %v", after)
+	}
+
+	for _, path := range []string{"/v1/dashboard/reports/delivery" + window, "/v1/dashboard/reports/audience" + window, "/v1/dashboard/reports/earnings" + window, "/v1/dashboard/engagements", "/v1/dashboard/redemptions"} {
+		for _, token := range []string{tokens.brand, testAdminToken} {
+			wantError(t, s.do(http.MethodGet, path, token, ""), http.StatusForbidden, "FORBIDDEN")
+		}
+	}
+	for _, path := range []string{"/v1/dashboard/engagements", "/v1/dashboard/redemptions"} {
+		if other := itemsOf(t, s.do(http.MethodGet, path, tokens.otherPublisher, "")); len(other) != 0 {
+			t.Fatalf("another publisher sees %s: %v", path, other)
+		}
+	}
+	wantError(t, s.do(http.MethodGet, "/v1/dashboard/engagements?status=pending", tokens.publisher, ""), http.StatusBadRequest, "INVALID_REQUEST")
+	wantError(t, s.do(http.MethodGet, "/v1/dashboard/redemptions?limit=0", tokens.publisher, ""), http.StatusBadRequest, "INVALID_REQUEST")
+	wantError(t, s.do(http.MethodGet, "/v1/dashboard/reports/delivery?from=today&to="+today, tokens.publisher, ""), http.StatusBadRequest, "INVALID_REQUEST")
 }

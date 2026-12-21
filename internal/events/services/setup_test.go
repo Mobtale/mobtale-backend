@@ -112,6 +112,8 @@ func (f fixture) events(change func(*models.Settings)) *services.Events {
 	settings := models.Settings{
 		MaxBatchEvents: 100, MaxPropertiesBytes: 2048, MaxPropertyKeys: 20, MaxPropertyStringLength: 256,
 		RateWindow: time.Minute, SessionLimit: 1000, DayLocation: time.UTC, MaxSummaryDays: 31, IntegrationRecentWindow: time.Hour,
+		EarningsLedger:  models.EarningsLedger{EngagementKeyPrefix: "engagement:", PayableAccountType: "publisher_payable"},
+		PageSizeDefault: 20, PageSizeMax: 100,
 	}
 	if change != nil {
 		change(&settings)

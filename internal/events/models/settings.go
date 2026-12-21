@@ -19,4 +19,10 @@ type Settings struct {
 	// IntegrationRecentWindow is how far back the integration status counts
 	// recent events.
 	IntegrationRecentWindow time.Duration
+	// EarningsLedger says where a publisher's share of each engagement is
+	// booked, so reports can read it without knowing the credits module.
+	EarningsLedger EarningsLedger
+	// Engagement and redemption lists page with these sizes.
+	PageSizeDefault int
+	PageSizeMax     int
 }
