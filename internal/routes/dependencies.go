@@ -12,6 +12,7 @@ import (
 	eventservices "github.com/Mobtale/mobtale-backend/internal/events/services"
 	noticeservices "github.com/Mobtale/mobtale-backend/internal/notices/services"
 	partnerconfigservices "github.com/Mobtale/mobtale-backend/internal/partnerconfig/services"
+	payoutprofileservices "github.com/Mobtale/mobtale-backend/internal/payoutprofile/services"
 	payoutservices "github.com/Mobtale/mobtale-backend/internal/payouts/services"
 	"github.com/Mobtale/mobtale-backend/internal/platform/httpx"
 	"github.com/Mobtale/mobtale-backend/internal/platform/sdkclient"
@@ -43,6 +44,8 @@ type Dependencies struct {
 	Payouts        *payoutservices.Payouts
 	Notices        *noticeservices.Notices
 	Support        *supportservices.Support
+	// PayoutProfiles is nil when no payout profile key is set; its routes are off then.
+	PayoutProfiles *payoutprofileservices.PayoutProfiles
 	// Webhooks is nil when no webhook signing key is set; endpoints cannot be set then.
 	Webhooks      *webhookservices.Webhooks
 	MinSDKVersion sdkclient.Version
