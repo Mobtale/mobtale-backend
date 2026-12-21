@@ -15,7 +15,8 @@ func writeTenancyError(w http.ResponseWriter, r *http.Request, log *slog.Logger,
 		errors.Is(err, models.ErrInvalidName),
 		errors.Is(err, models.ErrInvalidPlatform),
 		errors.Is(err, models.ErrInvalidEnvironment),
-		errors.Is(err, models.ErrInvalidGigTypes):
+		errors.Is(err, models.ErrInvalidGigTypes),
+		errors.Is(err, models.ErrInvalidCategory):
 		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_REQUEST", err.Error(), false)
 	case errors.Is(err, models.ErrPublisherNotFound),
 		errors.Is(err, models.ErrBrandNotFound),

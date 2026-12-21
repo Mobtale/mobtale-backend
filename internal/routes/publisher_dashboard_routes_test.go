@@ -62,8 +62,8 @@ func TestPublisherBlocksAndUnblocksBrandsForItsOwnApps(t *testing.T) {
 	}
 	brands := s.do(http.MethodGet, "/v1/dashboard/brands?limit=5", publisherToken, "")
 	for _, item := range itemsOf(t, brands) {
-		if len(item) != 2 {
-			t.Fatalf("a brand choice should hold only its id and name: %v", item)
+		if len(item) != 3 || item["category"] != "other" {
+			t.Fatalf("a brand choice should hold only its id, name and category: %v", item)
 		}
 	}
 

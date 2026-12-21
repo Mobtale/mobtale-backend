@@ -104,6 +104,9 @@ func Build(log *slog.Logger, deps Dependencies) http.Handler {
 		mux.Handle("GET /v1/dashboard/blocked-brands", publisherOnly(dashboardBrands.BlockedBrands))
 		mux.Handle("PUT /v1/dashboard/blocked-brands/{brandId}", publisherOnly(dashboardBrands.BlockBrand))
 		mux.Handle("DELETE /v1/dashboard/blocked-brands/{brandId}", publisherOnly(dashboardBrands.UnblockBrand))
+		mux.Handle("GET /v1/dashboard/blocked-categories", publisherOnly(dashboardBrands.BlockedCategories))
+		mux.Handle("PUT /v1/dashboard/blocked-categories/{category}", publisherOnly(dashboardBrands.BlockCategory))
+		mux.Handle("DELETE /v1/dashboard/blocked-categories/{category}", publisherOnly(dashboardBrands.UnblockCategory))
 		if deps.Webhooks != nil {
 			dashboardWebhooks := webhookhandlers.NewDashboard(deps.Webhooks, log, deps.MaxBodyBytes, dashboardPublisherFrom)
 			mux.Handle("GET /v1/dashboard/webhook-endpoints", publisherOnly(dashboardWebhooks.Endpoints))
@@ -121,6 +124,7 @@ func Build(log *slog.Logger, deps Dependencies) http.Handler {
 		mux.Handle("POST /v1/admin/brands", adminOnly(admin.CreateBrand))
 		mux.Handle("GET /v1/admin/brands", adminOnly(admin.ListBrands))
 		mux.Handle("GET /v1/admin/brands/{brandId}", adminOnly(admin.GetBrand))
+		mux.Handle("PUT /v1/admin/brands/{brandId}/category", adminOnly(admin.SetBrandCategory))
 		mux.Handle("POST /v1/admin/publishers", adminOnly(admin.CreatePublisher))
 		mux.Handle("GET /v1/admin/publishers", adminOnly(admin.ListPublishers))
 		mux.Handle("GET /v1/admin/publishers/{publisherId}", adminOnly(admin.GetPublisher))

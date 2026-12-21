@@ -1308,6 +1308,91 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
 
+  /v1/dashboard/blocked-categories:
+    get:
+      tags: [admin]
+      operationId: listDashboardBlockedCategories
+      summary: Advertising categories the caller's publisher keeps out of its apps
+      description: |
+        Publisher users only, for their own publisher. Also lists every
+        category there is, so the dashboard can show each with its state.
+        A brand whose category is blocked is left out of ad requests just as
+        a brand blocked by name is.
+      security:
+        - adminToken: []
+      responses:
+        "200":
+          description: Every category and the blocked ones
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BlockedCategories"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/dashboard/blocked-categories/{category}:
+    parameters:
+      - name: category
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/BrandCategory"
+    put:
+      tags: [admin]
+      operationId: blockDashboardCategory
+      summary: Keep every brand of a category out of the caller's publisher's apps
+      description: |
+        Publisher users only, for their own publisher. Takes effect on the
+        next ad request. Blocking a category that is already blocked changes nothing.
+      security:
+        - adminToken: []
+      responses:
+        "200":
+          description: Every category and the blocked ones after the change
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BlockedCategories"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    delete:
+      tags: [admin]
+      operationId: unblockDashboardCategory
+      summary: Let a category's brands back into the caller's publisher's apps
+      description: |
+        Publisher users only, for their own publisher. Brands the publisher
+        blocks by name stay blocked. Unblocking a category that is not
+        blocked changes nothing.
+      security:
+        - adminToken: []
+      responses:
+        "200":
+          description: Every category and the blocked ones after the change
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BlockedCategories"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
   /v1/dashboard/webhook-endpoints:
     get:
       tags: [admin]
@@ -1693,6 +1778,44 @@ paths:
           $ref: "#/components/responses/AdminForbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/brands/{brandId}/category:
+    put:
+      tags: [admin]
+      operationId: setAdminBrandCategory
+      summary: Move a brand to another advertising category
+      description: |
+        Publishers that block the new category stop showing the brand's
+        gigs from the next ad request on.
+      security:
+        - adminToken: []
+      parameters:
+        - $ref: "#/components/parameters/BrandId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetBrandCategoryRequest"
+      responses:
+        "200":
+          description: The brand after the change
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminBrand"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
         "500":
           $ref: "#/components/responses/InternalError"
 
@@ -2980,15 +3103,53 @@ components:
       properties:
         name:
           $ref: "#/components/schemas/TenantName"
+        category:
+          $ref: "#/components/schemas/BrandCategory"
+
+    BrandCategory:
+      type: string
+      description: The brand's advertising category; `other` unless set.
+      enum: [fashion_beauty, food_beverages, finance, education_careers, gaming, entertainment, electronics, ecommerce, health_wellness, travel_mobility, other]
+
+    SetBrandCategoryRequest:
+      type: object
+      required: [category]
+      properties:
+        category:
+          $ref: "#/components/schemas/BrandCategory"
+
+    BlockedCategories:
+      type: object
+      required: [categories, items]
+      properties:
+        categories:
+          type: array
+          description: Every advertising category there is, in the order to show them.
+          items:
+            $ref: "#/components/schemas/BrandCategory"
+        items:
+          type: array
+          description: The categories the publisher blocks, sorted.
+          items:
+            type: object
+            required: [category, blockedAt]
+            properties:
+              category:
+                $ref: "#/components/schemas/BrandCategory"
+              blockedAt:
+                type: string
+                format: date-time
 
     AdminBrand:
       type: object
-      required: [brandId, name, createdAt]
+      required: [brandId, name, category, createdAt]
       properties:
         brandId:
           type: string
         name:
           type: string
+        category:
+          $ref: "#/components/schemas/BrandCategory"
         createdAt:
           type: string
           format: date-time
@@ -3861,12 +4022,14 @@ components:
 
     BrandChoice:
       type: object
-      required: [brandId, name]
+      required: [brandId, name, category]
       properties:
         brandId:
           type: string
         name:
           type: string
+        category:
+          $ref: "#/components/schemas/BrandCategory"
 
     PublisherBlockedBrands:
       type: object
@@ -3879,12 +4042,14 @@ components:
 
     PublisherBlockedBrand:
       type: object
-      required: [brandId, name, blockedAt]
+      required: [brandId, name, category, blockedAt]
       properties:
         brandId:
           type: string
         name:
           type: string
+        category:
+          $ref: "#/components/schemas/BrandCategory"
         blockedAt:
           type: string
           format: date-time
