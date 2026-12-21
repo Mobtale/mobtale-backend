@@ -166,6 +166,7 @@ func buildTestServer(t *testing.T, adminToken string, sessionSettings sessionmod
 			MaxBatchEvents: 100, MaxPropertiesBytes: 2048, MaxPropertyKeys: 20, MaxPropertyStringLength: 256,
 			RateWindow: time.Minute, SessionLimit: testEventLimit, MaxSummaryDays: testSummaryMaxDays, IntegrationRecentWindow: time.Hour,
 		},
+		Admin: config.Admin{PageSizeDefault: testPageSizeDefault, PageSizeMax: testPageSizeMax},
 	})
 	handler := routes.Build(slog.New(slog.NewTextHandler(io.Discard, nil)), routes.Dependencies{
 		Pool:             pool,
