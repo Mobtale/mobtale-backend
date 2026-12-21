@@ -905,6 +905,228 @@ paths:
           $ref: "#/components/responses/AdminForbidden"
         "500":
           $ref: "#/components/responses/InternalError"
+    post:
+      tags: [admin]
+      operationId: createDashboardApp
+      summary: Add an app to the caller's publisher
+      description: |
+        Publisher users only. The app starts with no placements and no API keys.
+      security:
+        - adminToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAppRequest"
+      responses:
+        "201":
+          description: App created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/App"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/dashboard/apps/{appId}/placements:
+    post:
+      tags: [admin]
+      operationId: createDashboardPlacement
+      summary: Add a placement to one of the caller's publisher's apps
+      description: |
+        Publisher users only. An app of another publisher reads as `NOT_FOUND`.
+      security:
+        - adminToken: []
+      parameters:
+        - $ref: "#/components/parameters/AppId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePlacementRequest"
+      responses:
+        "201":
+          description: Placement created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminPlacement"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/dashboard/placements/{placementId}/pause:
+    post:
+      tags: [admin]
+      operationId: pauseDashboardPlacement
+      summary: Stop gigs in one of the caller's publisher's placements
+      description: |
+        Publisher users only. From the next ad request on, the placement gets no gigs until resumed. Pausing a paused placement changes nothing. Another publisher's placement reads as `NOT_FOUND`.
+      security:
+        - adminToken: []
+      parameters:
+        - $ref: "#/components/parameters/PlacementId"
+      responses:
+        "200":
+          description: The placement, with `pausedAt`
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminPlacement"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/dashboard/placements/{placementId}/resume:
+    post:
+      tags: [admin]
+      operationId: resumeDashboardPlacement
+      summary: Let gigs back into a paused placement
+      description: |
+        Publisher users only. Resuming a placement that is not paused changes nothing.
+      security:
+        - adminToken: []
+      parameters:
+        - $ref: "#/components/parameters/PlacementId"
+      responses:
+        "200":
+          description: The placement, without `pausedAt`
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminPlacement"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/dashboard/apps/{appId}/api-credentials:
+    get:
+      tags: [admin]
+      operationId: listDashboardApiCredentials
+      summary: API keys of one of the caller's publisher's apps
+      description: |
+        Publisher users only. Prefixes only; secrets are never stored or shown again.
+      security:
+        - adminToken: []
+      parameters:
+        - $ref: "#/components/parameters/AppId"
+      responses:
+        "200":
+          description: The app's keys, revoked ones included
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiCredentialList"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    post:
+      tags: [admin]
+      operationId: issueDashboardApiCredential
+      summary: Issue an API key for one of the caller's publisher's apps
+      description: |
+        Publisher users only. The secret is in this response only; Mobtale stores a hash.
+      security:
+        - adminToken: []
+      parameters:
+        - $ref: "#/components/parameters/AppId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IssueApiCredentialRequest"
+      responses:
+        "201":
+          description: Key issued; `secret` is shown only now
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedApiCredential"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/dashboard/api-credentials/{credentialId}/revoke:
+    post:
+      tags: [admin]
+      operationId: revokeDashboardApiCredential
+      summary: Revoke an API key of one of the caller's publisher's apps
+      description: |
+        Publisher users only. Partner calls with the key fail from then on. Another publisher's key reads as `NOT_FOUND`.
+      security:
+        - adminToken: []
+      parameters:
+        - $ref: "#/components/parameters/CredentialId"
+      responses:
+        "200":
+          description: The revoked key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiCredential"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
 
   /v1/dashboard/integration:
     get:
@@ -3238,6 +3460,10 @@ components:
         createdAt:
           type: string
           format: date-time
+        pausedAt:
+          type: string
+          format: date-time
+          description: Set while the publisher has the placement paused; it gets no gigs then.
 
     DashboardAppList:
       type: object

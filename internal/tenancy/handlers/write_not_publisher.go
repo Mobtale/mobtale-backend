@@ -7,5 +7,5 @@ import (
 )
 
 func writeNotPublisher(w http.ResponseWriter, r *http.Request) {
-	httpx.WriteError(w, r, http.StatusForbidden, "FORBIDDEN", "only a publisher's dashboard users manage its blocked brands", false)
+	httpx.WriteError(w, r, http.StatusForbidden, "FORBIDDEN", "only a publisher's own dashboard users may do this", false)
 }

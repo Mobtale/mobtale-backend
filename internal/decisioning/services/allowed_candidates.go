@@ -11,8 +11,11 @@ import (
 
 // allowedCandidates is the campaigns that may serve on the placement now,
 // less those of a gig type the placement does not take and those of brands
-// the publisher blocks.
+// the publisher blocks. A paused placement allows none.
 func (s *Decisioning) allowedCandidates(ctx context.Context, publisherID string, placement models.Placement, now time.Time) ([]models.Candidate, error) {
+	if placement.Paused {
+		return []models.Candidate{}, nil
+	}
 	candidates, err := s.campaigns.ServableCandidates(ctx, placement.ID, now)
 	if err != nil {
 		return nil, fmt.Errorf("find candidates: %w", err)

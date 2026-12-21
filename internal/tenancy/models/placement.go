@@ -8,4 +8,6 @@ type Placement struct {
 	Name      string
 	GigTypes  []string
 	CreatedAt time.Time
+	// PausedAt is set while the publisher has the placement paused.
+	PausedAt *time.Time
 }
