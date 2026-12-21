@@ -22,4 +22,5 @@ var (
 	ErrPlacementGigType   = errors.New("campaigns: a placement does not accept this campaign's gig type")
 	ErrInvalidLimit       = errors.New("campaigns: limit must be a whole number of 1 or more")
 	ErrInvalidListFilter  = errors.New("campaigns: status must be draft, active, paused or ended, and the cursor must come from a previous page")
+	ErrInvalidPhase       = errors.New("campaigns: phase must be upcoming, running, paused or ended")
 )

@@ -164,7 +164,7 @@ func buildTestServer(t *testing.T, adminToken string, sessionSettings sessionmod
 		Campaigns: config.Campaigns{DayLocation: time.UTC},
 		Events: config.Events{
 			MaxBatchEvents: 100, MaxPropertiesBytes: 2048, MaxPropertyKeys: 20, MaxPropertyStringLength: 256,
-			RateWindow: time.Minute, SessionLimit: testEventLimit, MaxSummaryDays: testSummaryMaxDays,
+			RateWindow: time.Minute, SessionLimit: testEventLimit, MaxSummaryDays: testSummaryMaxDays, IntegrationRecentWindow: time.Hour,
 		},
 	})
 	handler := routes.Build(slog.New(slog.NewTextHandler(io.Discard, nil)), routes.Dependencies{

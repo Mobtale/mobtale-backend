@@ -10,6 +10,7 @@ func TotalPerformance(rows []models.DailyPerformance) models.PerformanceCounts {
 		total.Starts += row.Counts.Starts
 		total.Verified += row.Counts.Verified
 		total.Reversed += row.Counts.Reversed
+		total.Rejected += row.Counts.Rejected
 		total.SpentPaise += row.Counts.SpentPaise
 	}
 	return total

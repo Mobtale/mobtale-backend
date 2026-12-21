@@ -22,7 +22,8 @@ func writeCampaignError(w http.ResponseWriter, r *http.Request, log *slog.Logger
 		errors.Is(err, models.ErrInvalidFunding),
 		errors.Is(err, models.ErrInvalidDailyBudget),
 		errors.Is(err, models.ErrPlacementGigType),
-		errors.Is(err, models.ErrInvalidListFilter), errors.Is(err, models.ErrInvalidLimit):
+		errors.Is(err, models.ErrInvalidListFilter), errors.Is(err, models.ErrInvalidLimit),
+		errors.Is(err, models.ErrInvalidPhase):
 		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_REQUEST", err.Error(), false)
 	case errors.Is(err, models.ErrBrandNotFound),
 		errors.Is(err, models.ErrPlacementNotFound),

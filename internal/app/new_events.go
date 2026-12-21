@@ -26,5 +26,6 @@ func NewEvents(pool *pgxpool.Pool, decisioning *decisioningservices.Decisioning,
 		SessionLimit:            cfg.Events.SessionLimit,
 		DayLocation:             cfg.Campaigns.DayLocation,
 		MaxSummaryDays:          cfg.Events.MaxSummaryDays,
+		IntegrationRecentWindow: cfg.Events.IntegrationRecentWindow,
 	})
 }

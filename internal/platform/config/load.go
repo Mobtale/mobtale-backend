@@ -154,6 +154,7 @@ func Load() (Config, error) {
 			RateWindow:              r.duration("MOBTALE_EVENT_RATE_WINDOW", time.Minute),
 			SessionLimit:            r.int("MOBTALE_EVENTS_PER_SESSION_LIMIT", 600),
 			MaxSummaryDays:          r.int("MOBTALE_EVENT_SUMMARY_MAX_DAYS", 92),
+			IntegrationRecentWindow: r.duration("MOBTALE_INTEGRATION_RECENT_WINDOW", 24*time.Hour),
 		},
 		Pilot: Pilot{
 			BaseURL:           r.string("MOBTALE_PILOT_BASE_URL", "http://localhost:8080"),

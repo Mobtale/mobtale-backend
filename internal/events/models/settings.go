@@ -16,4 +16,7 @@ type Settings struct {
 	DayLocation *time.Location
 	// MaxSummaryDays is the longest range one summaries request may cover.
 	MaxSummaryDays int
+	// IntegrationRecentWindow is how far back the integration status counts
+	// recent events.
+	IntegrationRecentWindow time.Duration
 }
