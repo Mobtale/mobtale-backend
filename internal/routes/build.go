@@ -211,5 +211,5 @@ func Build(log *slog.Logger, deps Dependencies) http.Handler {
 		}
 	}
 
-	return httpx.WithRecover(log, httpx.WithRequestID(httpx.WithAccessLog(log, mux)))
+	return httpx.WithRecover(log, httpx.WithRequestID(httpx.WithAccessLog(log, httpx.WithoutNullCharacters(mux))))
 }
