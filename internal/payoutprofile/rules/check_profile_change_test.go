@@ -32,6 +32,9 @@ func TestCheckProfileChangeRefusesEachBadDetail(t *testing.T) {
 	}{
 		{"short name", func(c *models.ProfileChange) { c.AccountHolderName = "S" }, models.ErrInvalidAccountHolder},
 		{"control in name", func(c *models.ProfileChange) { c.AccountHolderName = "Shop\x00ly" }, models.ErrInvalidAccountHolder},
+		{"right-to-left override in name", func(c *models.ProfileChange) { c.AccountHolderName = "Shoply \u202eaideM" }, models.ErrInvalidAccountHolder},
+		{"control in address", func(c *models.ProfileChange) { c.RegisteredAddress = "12 Test Lane\x07, Siliguri 734001" }, models.ErrInvalidAddress},
+		{"zero-width space in address", func(c *models.ProfileChange) { c.RegisteredAddress = "12 Test\u200b Lane, Siliguri 734001" }, models.ErrInvalidAddress},
 		{"short address", func(c *models.ProfileChange) { c.RegisteredAddress = "Siliguri" }, models.ErrInvalidAddress},
 		{"letters in account", func(c *models.ProfileChange) { c.AccountNumber = "0001234567AB" }, models.ErrInvalidAccountNumber},
 		{"short account", func(c *models.ProfileChange) { c.AccountNumber = "12345678" }, models.ErrInvalidAccountNumber},

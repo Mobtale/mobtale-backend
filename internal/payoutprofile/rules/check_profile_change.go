@@ -3,7 +3,6 @@ package rules
 import (
 	"regexp"
 	"strings"
-	"unicode"
 	"unicode/utf8"
 
 	"github.com/Mobtale/mobtale-backend/internal/payoutprofile/models"
@@ -28,10 +27,11 @@ func CheckProfileChange(c models.ProfileChange) (models.ProfileChange, error) {
 		GSTIN:             strings.ToUpper(withoutSpaces(c.GSTIN)),
 	}
 	if n := utf8.RuneCountInString(tidy.AccountHolderName); n < models.MinAccountHolderLength || n > models.MaxAccountHolderLength ||
-		strings.IndexFunc(tidy.AccountHolderName, unicode.IsControl) >= 0 {
+		strings.IndexFunc(tidy.AccountHolderName, isHiddenCharacter) >= 0 {
 		return models.ProfileChange{}, models.ErrInvalidAccountHolder
 	}
-	if n := utf8.RuneCountInString(tidy.RegisteredAddress); n < models.MinAddressLength || n > models.MaxAddressLength {
+	if n := utf8.RuneCountInString(tidy.RegisteredAddress); n < models.MinAddressLength || n > models.MaxAddressLength ||
+		strings.IndexFunc(tidy.RegisteredAddress, isHiddenCharacter) >= 0 {
 		return models.ProfileChange{}, models.ErrInvalidAddress
 	}
 	if !accountNumberPattern.MatchString(tidy.AccountNumber) {
