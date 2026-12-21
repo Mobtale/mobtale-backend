@@ -77,7 +77,7 @@ func TestPublisherReportsFollowARealEarningGig(t *testing.T) {
 	share := payable.Body["revenueSharePaise"].(float64)
 	earnings := s.do(http.MethodGet, "/v1/dashboard/reports/earnings"+window, tokens.publisher, "")
 	totals := earnings.Body["totals"].(map[string]any)
-	if earnings.Status != http.StatusOK || share <= 0 || totals["earnedPaise"] != share || totals["verified"] != 1.0 {
+	if earnings.Status != http.StatusOK || share <= 0 || totals["earnedPaise"] != share || totals["verified"] != 1.0 || totals["earnedPerVerifiedPaise"] != share {
 		t.Fatalf("earnings: %d %v against the publisher's share of %v", earnings.Status, earnings.Body, share)
 	}
 

@@ -1,6 +1,11 @@
 package handlers
 
-import "github.com/Mobtale/mobtale-backend/internal/events/models"
+import (
+	"github.com/Mobtale/mobtale-backend/internal/events/models"
+	"github.com/Mobtale/mobtale-backend/internal/events/rules"
+)
+
+const impressionsPerThousand = 1000
 
 type earningsDayBody struct {
 	Day string `json:"day"`
@@ -16,12 +21,15 @@ type earningsPlacementBody struct {
 }
 
 type earningsResponse struct {
-	From       string                  `json:"from"`
-	To         string                  `json:"to"`
-	Totals     earningsCountsBody      `json:"totals"`
-	Days       []earningsDayBody       `json:"days"`
-	Placements []earningsPlacementBody `json:"placements"`
-	Rows       []earningsRowBody       `json:"rows"`
+	From        string             `json:"from"`
+	To          string             `json:"to"`
+	Totals      earningsCountsBody `json:"totals"`
+	Impressions int64              `json:"impressions"`
+	// Absent when no impression was counted.
+	EarnedPerThousandImpressionsPaise *int64                  `json:"earnedPerThousandImpressionsPaise,omitempty"`
+	Days                              []earningsDayBody       `json:"days"`
+	Placements                        []earningsPlacementBody `json:"placements"`
+	Rows                              []earningsRowBody       `json:"rows"`
 }
 
 func newEarningsResponse(report models.EarningsReport) earningsResponse {
@@ -43,8 +51,12 @@ func newEarningsResponse(report models.EarningsReport) earningsResponse {
 			AppID: p.AppID, AppName: p.AppName, PlacementID: p.PlacementID, PlacementName: p.PlacementName, earningsCountsBody: newEarningsCountsBody(p.Counts),
 		})
 	}
-	return earningsResponse{
+	response := earningsResponse{
 		From: report.Filter.From.Format(summaryDateLayout), To: report.Filter.To.Format(summaryDateLayout),
-		Totals: newEarningsCountsBody(report.Totals), Days: days, Placements: placements, Rows: rows,
+		Totals: newEarningsCountsBody(report.Totals), Impressions: report.Impressions, Days: days, Placements: placements, Rows: rows,
 	}
+	if perThousand, ok := rules.PerUnitPaise(report.Totals.EarnedPaise, report.Impressions, impressionsPerThousand); ok {
+		response.EarnedPerThousandImpressionsPaise = &perThousand
+	}
+	return response
 }
