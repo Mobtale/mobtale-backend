@@ -12,7 +12,7 @@ import (
 func writeRedemptionError(w http.ResponseWriter, r *http.Request, log *slog.Logger, err error) {
 	switch {
 	case errors.Is(err, httpx.ErrInvalidJSON), errors.Is(err, models.ErrInvalidOrderRef), errors.Is(err, models.ErrInvalidAmount),
-		errors.Is(err, models.ErrInvalidPartnerUserRef):
+		errors.Is(err, models.ErrInvalidPartnerUserRef), errors.Is(err, models.ErrInvalidOrderTotal):
 		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_REQUEST", err.Error(), false)
 	case errors.Is(err, models.ErrNotFound):
 		httpx.WriteError(w, r, http.StatusNotFound, "NOT_FOUND", err.Error(), false)

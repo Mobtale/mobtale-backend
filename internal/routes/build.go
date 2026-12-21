@@ -110,6 +110,7 @@ func Build(log *slog.Logger, deps Dependencies) http.Handler {
 		mux.Handle("GET /v1/dashboard/reports/delivery", publisherOnly(publisherReports.Delivery))
 		mux.Handle("GET /v1/dashboard/reports/audience", publisherOnly(publisherReports.Audience))
 		mux.Handle("GET /v1/dashboard/reports/earnings", publisherOnly(publisherReports.Earnings))
+		mux.Handle("GET /v1/dashboard/reports/commerce", publisherOnly(publisherReports.Commerce))
 		mux.Handle("GET /v1/dashboard/engagements", publisherOnly(publisherReports.Engagements))
 		mux.Handle("GET /v1/dashboard/redemptions", publisherOnly(publisherReports.Redemptions))
 		dashboardBrands := tenancyhandlers.NewDashboard(deps.Tenancy, log, deps.MaxBodyBytes, dashboardPublisherFrom)

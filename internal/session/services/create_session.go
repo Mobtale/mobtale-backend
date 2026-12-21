@@ -49,7 +49,10 @@ func (s *Sessions) CreateSession(ctx context.Context, partner models.Partner, pa
 			Environment:   partner.Environment,
 			TTL:           s.settings.TTL,
 		}, rules.HashToken(token))
-		return err
+		if err != nil {
+			return err
+		}
+		return repository.RecordDailyUser(ctx, tx, partner.PublisherID, partner.AppID, partner.Environment, userID, s.dayZone())
 	})
 	if err != nil {
 		return models.IssuedSession{}, fmt.Errorf("create session: %w", err)

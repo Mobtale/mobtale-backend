@@ -101,7 +101,7 @@ func TestConfirmSpendsOnceAndCancelReleases(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i := 0; i < 2; i++ {
-		confirmed, err := f.redemptions.Confirm(ctx, testCaller, r.Redemption.ID, now)
+		confirmed, err := f.redemptions.Confirm(ctx, testCaller, r.Redemption.ID, nil, now)
 		if err != nil || confirmed.Status != models.StatusConfirmed || confirmed.DecidedAt == nil {
 			t.Fatalf("confirm %d: %+v, %v", i, confirmed, err)
 		}
@@ -129,11 +129,37 @@ func TestConfirmSpendsOnceAndCancelReleases(t *testing.T) {
 			t.Fatalf("cancel %d: %+v, %v", i, cancelled, err)
 		}
 	}
-	if _, err := f.redemptions.Confirm(ctx, testCaller, other.Redemption.ID, now); !errors.Is(err, models.ErrNotReserved) {
+	if _, err := f.redemptions.Confirm(ctx, testCaller, other.Redemption.ID, nil, now); !errors.Is(err, models.ErrNotReserved) {
 		t.Fatalf("confirm after cancel: %v", err)
 	}
 	if f.wallet.balances["pu_alice"] != 400 {
 		t.Fatalf("a cancel spent credits: %d", f.wallet.balances["pu_alice"])
+	}
+}
+
+func TestConfirmKeepsTheFirstOrderTotal(t *testing.T) {
+	f := newFixture(t, 1000)
+	ctx := context.Background()
+	now := time.Now()
+	r, err := f.reserve(t, "alice", "order-total", 3, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	zero, tooBig := int64(0), int64(10_000_000_000_001)
+	for _, bad := range []*int64{&zero, &tooBig} {
+		if _, err := f.redemptions.Confirm(ctx, testCaller, r.Redemption.ID, bad, now); !errors.Is(err, models.ErrInvalidOrderTotal) {
+			t.Fatalf("total %d: %v", *bad, err)
+		}
+	}
+	first, second := int64(125000), int64(1)
+	for i, total := range []*int64{&first, &second, nil} {
+		confirmed, err := f.redemptions.Confirm(ctx, testCaller, r.Redemption.ID, total, now)
+		if err != nil || confirmed.OrderTotalPaise == nil || *confirmed.OrderTotalPaise != first {
+			t.Fatalf("confirm %d: %+v, %v", i, confirmed, err)
+		}
+	}
+	if f.wallet.balances["pu_alice"] != 700 {
+		t.Fatalf("wallet %d after one confirm of 300", f.wallet.balances["pu_alice"])
 	}
 }
 
@@ -146,7 +172,7 @@ func TestExpiredReservationsCannotBeConfirmed(t *testing.T) {
 		t.Fatal(err)
 	}
 	later := now.Add(testSettings.TTL + time.Second)
-	if _, err := f.redemptions.Confirm(ctx, testCaller, r.Redemption.ID, later); !errors.Is(err, models.ErrNotReserved) {
+	if _, err := f.redemptions.Confirm(ctx, testCaller, r.Redemption.ID, nil, later); !errors.Is(err, models.ErrNotReserved) {
 		t.Fatalf("confirm after expiry: %v", err)
 	}
 	var stored string
@@ -210,14 +236,14 @@ func TestAnotherPublisherCannotTouchARedemption(t *testing.T) {
 	sandbox := models.Caller{PublisherID: testCaller.PublisherID, Environment: "sandbox"}
 	other := models.Caller{PublisherID: "pub_other", Environment: "live"}
 	for _, c := range []models.Caller{sandbox, other} {
-		if _, err := f.redemptions.Confirm(ctx, c, r.Redemption.ID, now); !errors.Is(err, models.ErrNotFound) {
+		if _, err := f.redemptions.Confirm(ctx, c, r.Redemption.ID, nil, now); !errors.Is(err, models.ErrNotFound) {
 			t.Fatalf("confirm by %+v: %v", c, err)
 		}
 		if _, err := f.redemptions.Cancel(ctx, c, r.Redemption.ID, now); !errors.Is(err, models.ErrNotFound) {
 			t.Fatalf("cancel by %+v: %v", c, err)
 		}
 	}
-	if _, err := f.redemptions.Confirm(ctx, testCaller, "rdm_missing", now); !errors.Is(err, models.ErrNotFound) {
+	if _, err := f.redemptions.Confirm(ctx, testCaller, "rdm_missing", nil, now); !errors.Is(err, models.ErrNotFound) {
 		t.Fatalf("missing: %v", err)
 	}
 }
@@ -232,7 +258,7 @@ func TestConfirmIsUndoneWhenItCannotBeReported(t *testing.T) {
 	}
 	failure := errors.New("outbox unavailable")
 	f.notices.failWith = failure
-	if _, err := f.redemptions.Confirm(ctx, testCaller, r.Redemption.ID, now); !errors.Is(err, failure) {
+	if _, err := f.redemptions.Confirm(ctx, testCaller, r.Redemption.ID, nil, now); !errors.Is(err, failure) {
 		t.Fatalf("confirm: %v, want the report's failure", err)
 	}
 	var status string

@@ -14,5 +14,10 @@ func cleanUpSessionsOnce(ctx context.Context, log *slog.Logger, sessions *sessio
 		log.Error("session cleanup failed", "error", err, "deleted", deleted)
 		return
 	}
-	log.Info("session cleanup done", "deleted", deleted)
+	days, err := sessions.DeleteOldDailyUsers(ctx, batch)
+	if err != nil {
+		log.Error("daily user cleanup failed", "error", err, "deleted", days)
+		return
+	}
+	log.Info("session cleanup done", "deleted", deleted, "daily_users_deleted", days)
 }

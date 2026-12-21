@@ -10,4 +10,5 @@ var (
 	ErrNotReserved           = errors.New("redemption: the redemption is no longer reserved")
 	ErrNotFound              = errors.New("redemption: not found")
 	ErrIdempotencyConflict   = errors.New("redemption: this orderRef was reserved for another user or amount")
+	ErrInvalidOrderTotal     = errors.New("redemption: orderTotalPaise must be a whole number of paise from 1 to 10000000000000")
 )

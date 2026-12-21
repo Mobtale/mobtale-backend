@@ -14,4 +14,6 @@ type Redemption struct {
 	CreatedAt     time.Time
 	ExpiresAt     time.Time
 	DecidedAt     *time.Time
+	// OrderTotalPaise is what the partner said the order came to, when it said so on confirm.
+	OrderTotalPaise *int64
 }

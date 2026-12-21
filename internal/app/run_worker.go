@@ -42,7 +42,9 @@ func RunWorker() int {
 	}
 
 	log.Info("worker started", "env", cfg.Env)
-	sessions := sessionservices.NewSessions(pool, sessionmodels.Settings{TTL: cfg.Session.TTL})
+	sessions := sessionservices.NewSessions(pool, sessionmodels.Settings{
+		TTL: cfg.Session.TTL, DailyUsersRetention: cfg.Worker.EventRetention,
+	})
 	var wg sync.WaitGroup
 	tenancy := newTenancy(pool, cfg)
 	campaigns := newCampaigns(pool, tenancy, cfg)
