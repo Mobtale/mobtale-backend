@@ -6,4 +6,5 @@ const (
 	KindPayoutRecorded  = "payout_recorded"
 	KindSupportReply    = "support_reply"
 	KindSupportTicket   = "support_ticket"
+	KindPayoutDetails   = "payout_details_changed"
 )

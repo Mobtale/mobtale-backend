@@ -14,6 +14,7 @@ import (
 	"github.com/Mobtale/mobtale-backend/internal/handlers"
 	noticehandlers "github.com/Mobtale/mobtale-backend/internal/notices/handlers"
 	partnerconfighandlers "github.com/Mobtale/mobtale-backend/internal/partnerconfig/handlers"
+	payoutprofilehandlers "github.com/Mobtale/mobtale-backend/internal/payoutprofile/handlers"
 	payouthandlers "github.com/Mobtale/mobtale-backend/internal/payouts/handlers"
 	"github.com/Mobtale/mobtale-backend/internal/platform/httpx"
 	redemptionhandlers "github.com/Mobtale/mobtale-backend/internal/redemption/handlers"
@@ -103,6 +104,14 @@ func Build(log *slog.Logger, deps Dependencies) http.Handler {
 		dashboardEarnings := payouthandlers.NewDashboard(deps.Payouts, log, dashboardPublisherFrom)
 		mux.Handle("GET /v1/dashboard/earnings", publisherOnly(dashboardEarnings.Earnings))
 		mux.Handle("GET /v1/dashboard/payouts", publisherOnly(dashboardEarnings.PayoutHistory))
+		if deps.PayoutProfiles != nil {
+			dashboardPayoutProfile := payoutprofilehandlers.NewDashboard(deps.PayoutProfiles, log, deps.MaxBodyBytes, payoutEditorFrom)
+			mux.Handle("GET /v1/dashboard/payout-profile", publisherOnly(dashboardPayoutProfile.Profile))
+			mux.Handle("PUT /v1/dashboard/payout-profile", publisherOnly(dashboardPayoutProfile.SetProfile))
+			adminPayoutProfile := payoutprofilehandlers.NewAdmin(deps.PayoutProfiles, log)
+			mux.Handle("GET /v1/admin/publishers/{publisherId}/payout-profile", adminOnly(adminPayoutProfile.PublisherProfile))
+			mux.Handle("POST /v1/admin/publishers/{publisherId}/payout-profile/reveal", adminOnly(adminPayoutProfile.Reveal))
+		}
 		publisherCampaigns := campaignhandlers.NewPublisherDashboard(deps.Campaigns, log, dashboardPublisherFrom)
 		mux.Handle("GET /v1/dashboard/publisher-campaigns", publisherOnly(publisherCampaigns.Campaigns))
 		publisherReports := eventhandlers.NewPublisherDashboard(deps.Events, log, dashboardPublisherFrom)

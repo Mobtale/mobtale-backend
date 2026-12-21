@@ -189,8 +189,12 @@ func buildTestServer(t *testing.T, adminToken string, sessionSettings sessionmod
 		Payouts:        app.NewPayouts(pool, config.Admin{PageSizeDefault: 20, PageSizeMax: 100}),
 		Notices:        app.NewNotices(pool, config.Admin{PageSizeDefault: 20, PageSizeMax: 100}),
 		Support:        app.NewSupport(pool, config.Admin{PageSizeDefault: 20, PageSizeMax: 100}),
-		MinSDKVersion:  testMinSDKVersion,
-		Webhooks:       webhooks,
+		PayoutProfiles: app.NewPayoutProfiles(pool, config.Config{
+			Admin:          config.Admin{PageSizeDefault: 20, PageSizeMax: 100},
+			PayoutProfiles: config.PayoutProfiles{Key: []byte("routes-test-payout-key-32-bytes!"), KeyVersion: 1},
+		}),
+		MinSDKVersion: testMinSDKVersion,
+		Webhooks:      webhooks,
 	})
 	return &testServer{t: t, handler: handler, router: contractRouter(t), events: events, pool: pool}
 }

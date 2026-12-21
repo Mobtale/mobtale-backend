@@ -2,6 +2,7 @@ package config
 
 import (
 	"errors"
+	"math"
 	"os"
 	"strings"
 	"time"
@@ -37,6 +38,7 @@ var (
 	ErrCreditIconURL           = errors.New("config: MOBTALE_CREDIT_ICON_URL must be an https:// URL when set")
 	ErrThemeMode               = errors.New("config: MOBTALE_THEME_MODE must be light, dark or system")
 	ErrThemeColor              = errors.New("config: MOBTALE_THEME_PRIMARY_COLOR, MOBTALE_THEME_BACKGROUND_COLOR and MOBTALE_THEME_TEXT_COLOR must each be like #1A2B3C, or empty")
+	ErrPayoutProfileKey        = errors.New("config: MOBTALE_PAYOUT_PROFILE_KEY must be base64 of exactly 32 random bytes when set, and MOBTALE_PAYOUT_PROFILE_KEY_VERSION 1 or more")
 	ErrWebhookKeyTooShort      = errors.New("config: MOBTALE_WEBHOOK_SIGNING_KEY must be at least 32 characters when set")
 	ErrWebhookLease            = errors.New("config: MOBTALE_WEBHOOK_LEASE must be longer than MOBTALE_WEBHOOK_TIMEOUT, or an event could be sent twice at once")
 	ErrWebhookRetryWaits       = errors.New("config: MOBTALE_WEBHOOK_RETRY_BASE must not be above MOBTALE_WEBHOOK_RETRY_MAX")
@@ -239,6 +241,12 @@ func Load() (Config, error) {
 	}
 	if theme := cfg.PartnerConfig.Theme; !isHexColorOrEmpty(theme.PrimaryColor) || !isHexColorOrEmpty(theme.BackgroundColor) || !isHexColorOrEmpty(theme.TextColor) {
 		r.errs = append(r.errs, ErrThemeColor)
+	}
+	payoutKey, payoutKeyOK := decodePayoutKey(r.string("MOBTALE_PAYOUT_PROFILE_KEY", ""))
+	payoutKeyVersion := r.int("MOBTALE_PAYOUT_PROFILE_KEY_VERSION", 1)
+	cfg.PayoutProfiles = PayoutProfiles{Key: payoutKey, KeyVersion: int16(min(max(payoutKeyVersion, 0), math.MaxInt16))}
+	if !payoutKeyOK || payoutKeyVersion < 1 || payoutKeyVersion > math.MaxInt16 {
+		r.errs = append(r.errs, ErrPayoutProfileKey)
 	}
 	if key := cfg.Webhooks.SigningKey; key != "" && len(key) < minSigningKeyLength {
 		r.errs = append(r.errs, ErrWebhookKeyTooShort)
