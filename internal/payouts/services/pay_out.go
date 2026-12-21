@@ -63,6 +63,9 @@ func (s *Payouts) PayOut(ctx context.Context, publisherID, payoutRef string, amo
 			return err
 		}
 		p.OwedPaise = redeemed + payable - amountPaise
+		if s.notifier != nil {
+			return s.notifier.PayoutRecorded(ctx, tx, p)
+		}
 		return nil
 	})
 	if err != nil {

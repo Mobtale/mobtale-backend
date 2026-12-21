@@ -23,6 +23,7 @@ const (
 var (
 	ErrMissingDatabaseURL      = errors.New("config: MOBTALE_DATABASE_URL is required")
 	ErrPageSizeDefaultAboveMax = errors.New("config: MOBTALE_ADMIN_PAGE_SIZE_DEFAULT must not be above MOBTALE_ADMIN_PAGE_SIZE_MAX")
+	ErrDashboardSignIn         = errors.New("config: MOBTALE_DASHBOARD_SESSION_TTL, MOBTALE_DASHBOARD_INVITE_TTL, MOBTALE_DASHBOARD_SIGN_IN_MAX_FAILURES and MOBTALE_DASHBOARD_SIGN_IN_LOCKOUT must all be above zero")
 	ErrDecisionMaxGigsRange    = errors.New("config: MOBTALE_DECISION_MAX_GIGS must be 1 to 3")
 	ErrPacingSlackRange        = errors.New("config: MOBTALE_PACING_SLACK_BASIS_POINTS must be 0 to 10000")
 	ErrSigningKeyTooShort      = errors.New("config: MOBTALE_DELIVERY_SIGNING_KEY must be at least 32 characters when set")
@@ -81,9 +82,13 @@ func Load() (Config, error) {
 			PingTimeout:     r.duration("MOBTALE_DB_PING_TIMEOUT", 5*time.Second),
 		},
 		Admin: Admin{
-			Token:           r.string("MOBTALE_ADMIN_TOKEN", ""),
-			PageSizeDefault: r.int("MOBTALE_ADMIN_PAGE_SIZE_DEFAULT", 20),
-			PageSizeMax:     r.int("MOBTALE_ADMIN_PAGE_SIZE_MAX", 100),
+			Token:             r.string("MOBTALE_ADMIN_TOKEN", ""),
+			PageSizeDefault:   r.int("MOBTALE_ADMIN_PAGE_SIZE_DEFAULT", 20),
+			PageSizeMax:       r.int("MOBTALE_ADMIN_PAGE_SIZE_MAX", 100),
+			SessionTTL:        r.duration("MOBTALE_DASHBOARD_SESSION_TTL", 7*24*time.Hour),
+			InviteTTL:         r.duration("MOBTALE_DASHBOARD_INVITE_TTL", 7*24*time.Hour),
+			SignInMaxFailures: r.int("MOBTALE_DASHBOARD_SIGN_IN_MAX_FAILURES", 10),
+			SignInLockout:     r.duration("MOBTALE_DASHBOARD_SIGN_IN_LOCKOUT", 15*time.Minute),
 		},
 		Session: Session{
 			TTL:          r.duration("MOBTALE_SDK_SESSION_TTL", 15*time.Minute),
@@ -198,6 +203,9 @@ func Load() (Config, error) {
 	}
 	if below := cfg.SDK.DeprecatedBelow; below != nil && !cfg.SDK.MinVersion.Less(*below) {
 		r.errs = append(r.errs, ErrSDKDeprecatedBelowMin)
+	}
+	if cfg.Admin.SessionTTL <= 0 || cfg.Admin.InviteTTL <= 0 || cfg.Admin.SignInMaxFailures <= 0 || cfg.Admin.SignInLockout <= 0 {
+		return Config{}, ErrDashboardSignIn
 	}
 	if cfg.Admin.PageSizeDefault > cfg.Admin.PageSizeMax {
 		r.errs = append(r.errs, ErrPageSizeDefaultAboveMax)

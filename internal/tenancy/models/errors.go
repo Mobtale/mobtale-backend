@@ -13,4 +13,5 @@ var (
 	ErrPlacementNotFound  = errors.New("tenancy: placement not found")
 	ErrCredentialNotFound = errors.New("tenancy: API credential not found")
 	ErrInvalidSecret      = errors.New("tenancy: API secret is unknown or revoked")
+	ErrInvalidCategory    = errors.New("tenancy: category must be one of the advertising categories")
 )

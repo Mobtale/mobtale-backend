@@ -12,11 +12,13 @@ import (
 	decisioninghandlers "github.com/Mobtale/mobtale-backend/internal/decisioning/handlers"
 	eventhandlers "github.com/Mobtale/mobtale-backend/internal/events/handlers"
 	"github.com/Mobtale/mobtale-backend/internal/handlers"
+	noticehandlers "github.com/Mobtale/mobtale-backend/internal/notices/handlers"
 	partnerconfighandlers "github.com/Mobtale/mobtale-backend/internal/partnerconfig/handlers"
 	payouthandlers "github.com/Mobtale/mobtale-backend/internal/payouts/handlers"
 	"github.com/Mobtale/mobtale-backend/internal/platform/httpx"
 	redemptionhandlers "github.com/Mobtale/mobtale-backend/internal/redemption/handlers"
 	sessionhandlers "github.com/Mobtale/mobtale-backend/internal/session/handlers"
+	supporthandlers "github.com/Mobtale/mobtale-backend/internal/support/handlers"
 	tenancyhandlers "github.com/Mobtale/mobtale-backend/internal/tenancy/handlers"
 	verificationhandlers "github.com/Mobtale/mobtale-backend/internal/verification/handlers"
 	webhookhandlers "github.com/Mobtale/mobtale-backend/internal/webhooks/handlers"
@@ -79,6 +81,18 @@ func Build(log *slog.Logger, deps Dependencies) http.Handler {
 		publisherOnly := func(h http.HandlerFunc) http.Handler {
 			return dashboard.Require([]string{adminmodels.RolePublisher}, h)
 		}
+		brandOrPublisher := func(h http.HandlerFunc) http.Handler {
+			return dashboard.Require([]string{adminmodels.RoleBrand, adminmodels.RolePublisher}, h)
+		}
+		mux.HandleFunc("POST /v1/auth/sign-in", dashboard.SignIn)
+		mux.HandleFunc("POST /v1/auth/accept-invite", dashboard.AcceptInvite)
+		mux.HandleFunc("POST /v1/auth/sign-out", dashboard.SignOut)
+		mux.Handle("POST /v1/dashboard/me/password", dashboard.RequireSelf([]string{adminmodels.RoleSuperAdmin, adminmodels.RoleBrand, adminmodels.RolePublisher}, dashboard.ChangePassword))
+		mux.Handle("GET /v1/dashboard/team", brandOrPublisher(dashboard.Team))
+		mux.Handle("POST /v1/dashboard/team/invites", brandOrPublisher(dashboard.InviteTeammate))
+		mux.Handle("PUT /v1/dashboard/team/{userId}/role", brandOrPublisher(dashboard.SetTeammateRole))
+		mux.Handle("POST /v1/dashboard/team/{userId}/disable", brandOrPublisher(dashboard.DisableTeammate))
+		mux.Handle("POST /v1/dashboard/team/{userId}/invite", brandOrPublisher(dashboard.ReinviteTeammate))
 		mux.Handle("GET /v1/dashboard/me", anyRole(dashboard.Me))
 		dashboardCampaigns := campaignhandlers.NewDashboard(deps.Campaigns, log, campaignsViewerFrom)
 		mux.Handle("GET /v1/dashboard/campaigns", brandOrAdmin(dashboardCampaigns.List))
@@ -98,17 +112,39 @@ func Build(log *slog.Logger, deps Dependencies) http.Handler {
 		mux.Handle("GET /v1/dashboard/reports/earnings", publisherOnly(publisherReports.Earnings))
 		mux.Handle("GET /v1/dashboard/engagements", publisherOnly(publisherReports.Engagements))
 		mux.Handle("GET /v1/dashboard/redemptions", publisherOnly(publisherReports.Redemptions))
-		dashboardBrands := tenancyhandlers.NewDashboard(deps.Tenancy, log, dashboardPublisherFrom)
+		dashboardBrands := tenancyhandlers.NewDashboard(deps.Tenancy, log, deps.MaxBodyBytes, dashboardPublisherFrom)
 		mux.Handle("GET /v1/dashboard/apps", publisherOnly(dashboardBrands.Apps))
+		mux.Handle("POST /v1/dashboard/apps", publisherOnly(dashboardBrands.CreateApp))
+		mux.Handle("POST /v1/dashboard/apps/{appId}/placements", publisherOnly(dashboardBrands.CreatePlacement))
+		mux.Handle("POST /v1/dashboard/placements/{placementId}/pause", publisherOnly(dashboardBrands.PausePlacement))
+		mux.Handle("POST /v1/dashboard/placements/{placementId}/resume", publisherOnly(dashboardBrands.ResumePlacement))
+		mux.Handle("GET /v1/dashboard/apps/{appId}/api-credentials", publisherOnly(dashboardBrands.AppCredentials))
+		mux.Handle("POST /v1/dashboard/apps/{appId}/api-credentials", publisherOnly(dashboardBrands.IssueCredential))
+		mux.Handle("POST /v1/dashboard/api-credentials/{credentialId}/revoke", publisherOnly(dashboardBrands.RevokeCredential))
 		mux.Handle("GET /v1/dashboard/brands", publisherOnly(dashboardBrands.Brands))
 		mux.Handle("GET /v1/dashboard/blocked-brands", publisherOnly(dashboardBrands.BlockedBrands))
 		mux.Handle("PUT /v1/dashboard/blocked-brands/{brandId}", publisherOnly(dashboardBrands.BlockBrand))
 		mux.Handle("DELETE /v1/dashboard/blocked-brands/{brandId}", publisherOnly(dashboardBrands.UnblockBrand))
+		mux.Handle("GET /v1/dashboard/blocked-categories", publisherOnly(dashboardBrands.BlockedCategories))
+		mux.Handle("PUT /v1/dashboard/blocked-categories/{category}", publisherOnly(dashboardBrands.BlockCategory))
+		mux.Handle("DELETE /v1/dashboard/blocked-categories/{category}", publisherOnly(dashboardBrands.UnblockCategory))
 		if deps.Webhooks != nil {
 			dashboardWebhooks := webhookhandlers.NewDashboard(deps.Webhooks, log, deps.MaxBodyBytes, dashboardPublisherFrom)
 			mux.Handle("GET /v1/dashboard/webhook-endpoints", publisherOnly(dashboardWebhooks.Endpoints))
 			mux.Handle("PUT /v1/dashboard/webhook-endpoints/{environment}", publisherOnly(dashboardWebhooks.SetEndpoint))
 		}
+		dashboardNotices := noticehandlers.NewDashboard(deps.Notices, log, deps.MaxBodyBytes, noticesViewerFrom)
+		mux.Handle("GET /v1/dashboard/notifications", anyRole(dashboardNotices.Notifications))
+		mux.Handle("POST /v1/dashboard/notifications/read", anyRole(dashboardNotices.MarkRead))
+		mux.Handle("GET /v1/dashboard/announcements", anyRole(dashboardNotices.Announcements))
+		mux.Handle("POST /v1/admin/announcements", adminOnly(dashboardNotices.PostAnnouncement))
+		dashboardSupport := supporthandlers.NewDashboard(deps.Support, log, deps.MaxBodyBytes, supportCallerFrom)
+		mux.Handle("GET /v1/dashboard/support-tickets", anyRole(dashboardSupport.Tickets))
+		mux.Handle("POST /v1/dashboard/support-tickets", anyRole(dashboardSupport.OpenTicket))
+		mux.Handle("GET /v1/dashboard/support-tickets/{ticketId}", anyRole(dashboardSupport.Ticket))
+		mux.Handle("POST /v1/dashboard/support-tickets/{ticketId}/messages", anyRole(dashboardSupport.Reply))
+		mux.Handle("POST /v1/dashboard/support-tickets/{ticketId}/close", anyRole(dashboardSupport.CloseTicket))
+		mux.Handle("POST /v1/admin/invites", adminOnly(dashboard.CreateInvite))
 		mux.Handle("POST /v1/admin/dashboard-users", adminOnly(dashboard.CreateUser))
 		mux.Handle("GET /v1/admin/dashboard-users", adminOnly(dashboard.ListUsers))
 		mux.Handle("POST /v1/admin/dashboard-users/{userId}/disable", adminOnly(dashboard.DisableUser))
@@ -121,6 +157,7 @@ func Build(log *slog.Logger, deps Dependencies) http.Handler {
 		mux.Handle("POST /v1/admin/brands", adminOnly(admin.CreateBrand))
 		mux.Handle("GET /v1/admin/brands", adminOnly(admin.ListBrands))
 		mux.Handle("GET /v1/admin/brands/{brandId}", adminOnly(admin.GetBrand))
+		mux.Handle("PUT /v1/admin/brands/{brandId}/category", adminOnly(admin.SetBrandCategory))
 		mux.Handle("POST /v1/admin/publishers", adminOnly(admin.CreatePublisher))
 		mux.Handle("GET /v1/admin/publishers", adminOnly(admin.ListPublishers))
 		mux.Handle("GET /v1/admin/publishers/{publisherId}", adminOnly(admin.GetPublisher))

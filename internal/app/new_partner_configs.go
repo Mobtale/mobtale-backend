@@ -11,13 +11,18 @@ import (
 
 // NewPartnerConfigs builds what GET /v1/partner/config serves: placements and
 // blocked brands from tenancy, everything else from configuration. The
-// deprecated-SDK notice is on when webhooks are and a deprecation line is set.
+// deprecated-SDK notice is on when a deprecation line is set; it reaches the
+// publisher's dashboard, and its webhooks too when webhooks are on.
 func NewPartnerConfigs(pool *pgxpool.Pool, tenancy *tenancyservices.Tenancy, cfg config.Config) *partnerconfigservices.PartnerConfigs {
 	source := PartnerConfigPlacements{Tenancy: tenancy}
 	theme := cfg.PartnerConfig.Theme
 	var deprecations partnerconfigmodels.DeprecationNotifier
 	if cfg.SDK.DeprecatedBelow != nil {
-		deprecations = NewSDKDeprecationNotices(pool, NewWebhooks(pool, cfg))
+		fanout := SDKDeprecationFanout{NewSDKDeprecationNotifications(pool, NewNotices(pool, cfg.Admin))}
+		if webhooks := NewSDKDeprecationNotices(pool, NewWebhooks(pool, cfg)); webhooks != nil {
+			fanout = append(fanout, webhooks)
+		}
+		deprecations = fanout
 	}
 	return partnerconfigservices.NewPartnerConfigs(source, source, deprecations, partnerconfigmodels.Settings{
 		CacheTTL:           cfg.PartnerConfig.CacheTTL,

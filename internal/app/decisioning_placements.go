@@ -23,7 +23,7 @@ func (d DecisioningPlacements) Placement(ctx context.Context, id string) (decisi
 	if err != nil {
 		return decisioningmodels.Placement{}, err
 	}
-	return decisioningmodels.Placement{ID: p.ID, AppID: p.AppID, GigTypes: p.GigTypes}, nil
+	return decisioningmodels.Placement{ID: p.ID, AppID: p.AppID, GigTypes: p.GigTypes, Paused: p.PausedAt != nil}, nil
 }
 
 func (d DecisioningPlacements) BrandNames(ctx context.Context, ids []string) (map[string]string, error) {

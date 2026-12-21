@@ -7,7 +7,7 @@ import (
 )
 
 const findPublisherPlacementsSQL = `
-	SELECT p.id, p.app_id, p.name, p.gig_types, p.created_at
+	SELECT p.id, p.app_id, p.name, p.gig_types, p.created_at, p.paused_at
 	FROM placements p
 	JOIN apps a ON a.id = p.app_id
 	WHERE a.publisher_id = $1
@@ -23,7 +23,7 @@ func FindPublisherPlacements(ctx context.Context, q Querier, publisherID string)
 	placements := []models.Placement{}
 	for rows.Next() {
 		var p models.Placement
-		if err := rows.Scan(&p.ID, &p.AppID, &p.Name, &p.GigTypes, &p.CreatedAt); err != nil {
+		if err := rows.Scan(&p.ID, &p.AppID, &p.Name, &p.GigTypes, &p.CreatedAt, &p.PausedAt); err != nil {
 			return nil, err
 		}
 		placements = append(placements, p)

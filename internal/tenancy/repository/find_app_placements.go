@@ -7,7 +7,7 @@ import (
 )
 
 const findAppPlacementsSQL = `
-	SELECT id, app_id, name, gig_types, created_at FROM placements
+	SELECT id, app_id, name, gig_types, created_at, paused_at FROM placements
 	WHERE app_id = $1
 	ORDER BY created_at, id`
 
@@ -21,7 +21,7 @@ func FindAppPlacements(ctx context.Context, q Querier, appID string) ([]models.P
 	placements := []models.Placement{}
 	for rows.Next() {
 		var p models.Placement
-		if err := rows.Scan(&p.ID, &p.AppID, &p.Name, &p.GigTypes, &p.CreatedAt); err != nil {
+		if err := rows.Scan(&p.ID, &p.AppID, &p.Name, &p.GigTypes, &p.CreatedAt, &p.PausedAt); err != nil {
 			return nil, err
 		}
 		placements = append(placements, p)

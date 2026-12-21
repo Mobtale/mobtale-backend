@@ -32,6 +32,9 @@ func TestPublisherEarningsReadTheShareTheLedgerBooked(t *testing.T) {
 	if row.PlacementName != "Earn tab" || row.CampaignName != "Mango Fizz launch" || row.BrandName != "Mango Fizz" || row.AppName != "Shoply Android" {
 		t.Fatalf("row %+v", row)
 	}
+	if report.Impressions != 0 {
+		t.Errorf("impressions %d with none sent", report.Impressions)
+	}
 	if len(report.Days) != 1 || report.Days[0].Counts != want || len(report.Placements) != 1 || report.Placements[0].PlacementID != f.placementID || report.Placements[0].Counts != want {
 		t.Fatalf("days %+v, placements %+v", report.Days, report.Placements)
 	}

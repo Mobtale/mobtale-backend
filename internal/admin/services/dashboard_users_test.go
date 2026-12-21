@@ -31,14 +31,14 @@ func TestAuthorizeChecksRole(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := admin.Authorize(ctx, issued.Token, []string{models.RoleSuperAdmin}); !errors.Is(err, models.ErrForbidden) {
+	if _, err := admin.Authorize(ctx, issued.Token, []string{models.RoleSuperAdmin}, false); !errors.Is(err, models.ErrForbidden) {
 		t.Fatalf("publisher user on a super admin route: %v", err)
 	}
-	actor, err := admin.Authorize(ctx, issued.Token, []string{models.RoleSuperAdmin, models.RolePublisher})
+	actor, err := admin.Authorize(ctx, issued.Token, []string{models.RoleSuperAdmin, models.RolePublisher}, false)
 	if err != nil || actor.PublisherID != publisherID {
 		t.Fatalf("got %+v, %v", actor, err)
 	}
-	if _, err := admin.Authorize(ctx, "wrong", []string{models.RolePublisher}); !errors.Is(err, models.ErrInvalidToken) {
+	if _, err := admin.Authorize(ctx, "wrong", []string{models.RolePublisher}, false); !errors.Is(err, models.ErrInvalidToken) {
 		t.Fatalf("bad token: %v", err)
 	}
 }

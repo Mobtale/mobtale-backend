@@ -21,7 +21,7 @@ func (a *Admin) CreateDashboardUser(ctx context.Context, in models.NewDashboardU
 	u := models.DashboardUser{
 		ID: rules.NewID(models.IDPrefixDashboardUser), Name: in.Name, Role: in.Role,
 		BrandID: in.BrandID, PublisherID: in.PublisherID,
-		TokenPrefix: rules.VisibleTokenPrefix(token), CreatedAt: now.UTC().Truncate(time.Microsecond),
+		TokenPrefix: rules.VisibleTokenPrefix(token), TeamRole: models.TeamOwner, CreatedAt: now.UTC().Truncate(time.Microsecond),
 	}
 	if err := repository.InsertDashboardUser(ctx, a.pool, u, rules.HashToken(token)); err != nil {
 		if errors.Is(err, models.ErrBrandNotFound) || errors.Is(err, models.ErrPublisherNotFound) {

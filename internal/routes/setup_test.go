@@ -128,7 +128,7 @@ func buildTestServer(t *testing.T, adminToken string, sessionSettings sessionmod
 		webhookConfig.Webhooks = *webhookSettings
 	}
 	webhooks := app.NewWebhooks(pool, webhookConfig)
-	campaigns := campaignservices.NewCampaigns(pool, ledgerservices.NewLedger(pool), tenancy, app.NewCampaignStopNotices(webhooks), app.CampaignHeldBudget{}, campaignmodels.Settings{
+	campaigns := campaignservices.NewCampaigns(pool, ledgerservices.NewLedger(pool), tenancy, app.NewCampaignStopNotifier(pool, tenancy, webhookConfig), app.CampaignHeldBudget{}, campaignmodels.Settings{
 		CreditValuePaise: testCreditValuePaise,
 		DayLocation:      time.UTC,
 		PageSizeDefault:  testPageSizeDefault,
@@ -173,19 +173,24 @@ func buildTestServer(t *testing.T, adminToken string, sessionSettings sessionmod
 		ReadinessTimeout: time.Second,
 		MaxBodyBytes:     testMaxBodyBytes,
 		AdminToken:       adminToken,
-		Admin:            app.NewAdmin(pool, config.Admin{Token: adminToken, PageSizeDefault: testPageSizeDefault, PageSizeMax: testPageSizeMax}),
-		Tenancy:          tenancy,
-		Sessions:         sessions,
-		Campaigns:        campaigns,
-		Decisioning:      decisioning,
-		Verification:     verification,
-		Credits:          credits,
-		Redemptions:      redemptions,
-		Events:           events,
-		PartnerConfigs:   app.NewPartnerConfigs(pool, tenancy, partnerConfigTestConfig(cfg, webhookConfig.Webhooks)),
-		Payouts:          app.NewPayouts(pool, config.Admin{PageSizeDefault: 20, PageSizeMax: 100}),
-		MinSDKVersion:    testMinSDKVersion,
-		Webhooks:         webhooks,
+		Admin: app.NewAdmin(pool, config.Admin{
+			Token: adminToken, PageSizeDefault: testPageSizeDefault, PageSizeMax: testPageSizeMax,
+			SessionTTL: time.Hour, InviteTTL: time.Hour, SignInMaxFailures: 5, SignInLockout: time.Minute,
+		}),
+		Tenancy:        tenancy,
+		Sessions:       sessions,
+		Campaigns:      campaigns,
+		Decisioning:    decisioning,
+		Verification:   verification,
+		Credits:        credits,
+		Redemptions:    redemptions,
+		Events:         events,
+		PartnerConfigs: app.NewPartnerConfigs(pool, tenancy, partnerConfigTestConfig(cfg, webhookConfig.Webhooks)),
+		Payouts:        app.NewPayouts(pool, config.Admin{PageSizeDefault: 20, PageSizeMax: 100}),
+		Notices:        app.NewNotices(pool, config.Admin{PageSizeDefault: 20, PageSizeMax: 100}),
+		Support:        app.NewSupport(pool, config.Admin{PageSizeDefault: 20, PageSizeMax: 100}),
+		MinSDKVersion:  testMinSDKVersion,
+		Webhooks:       webhooks,
 	})
 	return &testServer{t: t, handler: handler, router: contractRouter(t), events: events, pool: pool}
 }

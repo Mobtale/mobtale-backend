@@ -77,7 +77,7 @@ func TestPublisherReportsFollowARealEarningGig(t *testing.T) {
 	share := payable.Body["revenueSharePaise"].(float64)
 	earnings := s.do(http.MethodGet, "/v1/dashboard/reports/earnings"+window, tokens.publisher, "")
 	totals := earnings.Body["totals"].(map[string]any)
-	if earnings.Status != http.StatusOK || share <= 0 || totals["earnedPaise"] != share || totals["verified"] != 1.0 {
+	if earnings.Status != http.StatusOK || share <= 0 || totals["earnedPaise"] != share || totals["verified"] != 1.0 || totals["earnedPerVerifiedPaise"] != share {
 		t.Fatalf("earnings: %d %v against the publisher's share of %v", earnings.Status, earnings.Body, share)
 	}
 
@@ -122,4 +122,44 @@ func TestPublisherReportsFollowARealEarningGig(t *testing.T) {
 	wantError(t, s.do(http.MethodGet, "/v1/dashboard/engagements?status=pending", tokens.publisher, ""), http.StatusBadRequest, "INVALID_REQUEST")
 	wantError(t, s.do(http.MethodGet, "/v1/dashboard/redemptions?limit=0", tokens.publisher, ""), http.StatusBadRequest, "INVALID_REQUEST")
 	wantError(t, s.do(http.MethodGet, "/v1/dashboard/reports/delivery?from=today&to="+today, tokens.publisher, ""), http.StatusBadRequest, "INVALID_REQUEST")
+}
+
+func TestPublisherBlocksACategoryAndItsBrandsStopServing(t *testing.T) {
+	s := newTestServer(t, testAdminToken)
+	targets := s.mustAdTargets()
+	tokens := s.mustDashboardTokens(targets)
+	s.mustServingCampaign(targets.brandID, targets.placementID, 1000, 4)
+
+	moved := s.do(http.MethodPut, "/v1/admin/brands/"+targets.brandID+"/category", testAdminToken, `{"category":"gaming"}`)
+	if moved.Status != http.StatusOK || moved.Body["category"] != "gaming" {
+		t.Fatalf("set category: %d %v", moved.Status, moved.Body)
+	}
+	listed := s.do(http.MethodGet, "/v1/dashboard/blocked-categories", tokens.publisher, "")
+	if categories := listed.Body["categories"].([]any); len(categories) != 11 || len(itemsOf(t, listed)) != 0 {
+		t.Fatalf("categories: %d %v", listed.Status, listed.Body)
+	}
+	blocked := s.do(http.MethodPut, "/v1/dashboard/blocked-categories/gaming", tokens.publisher, "")
+	if items := itemsOf(t, blocked); blocked.Status != http.StatusOK || len(items) != 1 || items[0]["category"] != "gaming" {
+		t.Fatalf("block: %d %v", blocked.Status, blocked.Body)
+	}
+	ad := s.adRequest(targets.sessionToken, `{"placementId":"`+targets.placementID+`"}`)
+	if gigs, _ := ad.Body["gigs"].([]any); ad.Status != http.StatusOK || len(gigs) != 0 {
+		t.Fatalf("a blocked category's gig still served: %d %v", ad.Status, ad.Body)
+	}
+	if res := s.do(http.MethodDelete, "/v1/dashboard/blocked-categories/gaming", tokens.publisher, ""); len(itemsOf(t, res)) != 0 {
+		t.Fatalf("unblock: %d %v", res.Status, res.Body)
+	}
+	again := s.adRequest(targets.sessionToken, `{"placementId":"`+targets.placementID+`"}`)
+	if gigs, _ := again.Body["gigs"].([]any); len(gigs) != 1 {
+		t.Fatalf("unblocked category still kept out: %d %v", again.Status, again.Body)
+	}
+
+	wantError(t, s.do(http.MethodPut, "/v1/dashboard/blocked-categories/betting", tokens.publisher, ""), http.StatusBadRequest, "INVALID_REQUEST")
+	wantError(t, s.do(http.MethodPut, "/v1/admin/brands/"+targets.brandID+"/category", testAdminToken, `{"category":"betting"}`), http.StatusBadRequest, "INVALID_REQUEST")
+	for _, token := range []string{tokens.brand, testAdminToken} {
+		wantError(t, s.do(http.MethodGet, "/v1/dashboard/blocked-categories", token, ""), http.StatusForbidden, "FORBIDDEN")
+	}
+	if other := itemsOf(t, s.do(http.MethodGet, "/v1/dashboard/blocked-categories", tokens.otherPublisher, "")); len(other) != 0 {
+		t.Fatalf("another publisher sees %v", other)
+	}
 }

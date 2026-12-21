@@ -12,8 +12,8 @@ import (
 // testThemeCornerRadius shows a corner radius of 0 is served, not dropped.
 var testThemeCornerRadius = 0
 
-// testDeprecatedBelow marks the 1.0.0 that sdkHeaders send as deprecated,
-// which only shows when webhooks are on.
+// testDeprecatedBelow marks the 1.0.0 that sdkHeaders send as deprecated, so
+// the publisher is told in its dashboard, and by webhook when webhooks are on.
 var testDeprecatedBelow = sdkclient.Version{Major: 1, Minor: 1}
 
 // partnerConfigTestConfig adds the partner config settings to the routes'

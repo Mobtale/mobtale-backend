@@ -10,12 +10,14 @@ import (
 	creditservices "github.com/Mobtale/mobtale-backend/internal/credits/services"
 	decisioningservices "github.com/Mobtale/mobtale-backend/internal/decisioning/services"
 	eventservices "github.com/Mobtale/mobtale-backend/internal/events/services"
+	noticeservices "github.com/Mobtale/mobtale-backend/internal/notices/services"
 	partnerconfigservices "github.com/Mobtale/mobtale-backend/internal/partnerconfig/services"
 	payoutservices "github.com/Mobtale/mobtale-backend/internal/payouts/services"
 	"github.com/Mobtale/mobtale-backend/internal/platform/httpx"
 	"github.com/Mobtale/mobtale-backend/internal/platform/sdkclient"
 	redemptionservices "github.com/Mobtale/mobtale-backend/internal/redemption/services"
 	sessionservices "github.com/Mobtale/mobtale-backend/internal/session/services"
+	supportservices "github.com/Mobtale/mobtale-backend/internal/support/services"
 	tenancyservices "github.com/Mobtale/mobtale-backend/internal/tenancy/services"
 	verificationservices "github.com/Mobtale/mobtale-backend/internal/verification/services"
 	webhookservices "github.com/Mobtale/mobtale-backend/internal/webhooks/services"
@@ -39,6 +41,8 @@ type Dependencies struct {
 	Events         *eventservices.Events
 	PartnerConfigs *partnerconfigservices.PartnerConfigs
 	Payouts        *payoutservices.Payouts
+	Notices        *noticeservices.Notices
+	Support        *supportservices.Support
 	// Webhooks is nil when no webhook signing key is set; endpoints cannot be set then.
 	Webhooks      *webhookservices.Webhooks
 	MinSDKVersion sdkclient.Version

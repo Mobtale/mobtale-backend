@@ -7,7 +7,7 @@ import (
 )
 
 const findBlockedBrandsSQL = `
-	SELECT b.id, b.name, pb.created_at
+	SELECT b.id, b.name, b.category, pb.created_at
 	FROM publisher_blocked_brands pb
 	JOIN brands b ON b.id = pb.brand_id
 	WHERE pb.publisher_id = $1
@@ -22,7 +22,7 @@ func FindBlockedBrands(ctx context.Context, q Querier, publisherID string) ([]mo
 	brands := []models.BlockedBrand{}
 	for rows.Next() {
 		var b models.BlockedBrand
-		if err := rows.Scan(&b.BrandID, &b.Name, &b.BlockedAt); err != nil {
+		if err := rows.Scan(&b.BrandID, &b.Name, &b.Category, &b.BlockedAt); err != nil {
 			return nil, err
 		}
 		brands = append(brands, b)

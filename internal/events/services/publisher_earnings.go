@@ -21,7 +21,12 @@ func (s *Events) PublisherEarnings(ctx context.Context, publisherID string, f mo
 	if err != nil {
 		return models.EarningsReport{}, fmt.Errorf("find daily earnings: %w", err)
 	}
+	impressions, err := repository.FindImpressions(ctx, s.pool, scoped, days)
+	if err != nil {
+		return models.EarningsReport{}, fmt.Errorf("find impressions: %w", err)
+	}
 	return models.EarningsReport{
-		Filter: scoped, Rows: rows, Days: rules.EarningsByDay(rows), Placements: rules.EarningsByPlacement(rows), Totals: rules.TotalEarnings(rows),
+		Filter: scoped, Rows: rows, Days: rules.EarningsByDay(rows), Placements: rules.EarningsByPlacement(rows),
+		Totals: rules.TotalEarnings(rows), Impressions: impressions,
 	}, nil
 }
