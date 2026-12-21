@@ -1243,7 +1243,8 @@ paths:
       operationId: markDashboardNotificationsRead
       summary: Mark every notification so far read, for the caller alone
       description: |
-        Teammates keep their own unread counts.
+        Teammates keep their own unread counts. Viewers may mark theirs too,
+        since it changes nothing anyone else sees.
       security:
         - adminToken: []
       responses:
