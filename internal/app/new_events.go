@@ -3,9 +3,11 @@ package app
 import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	creditrules "github.com/Mobtale/mobtale-backend/internal/credits/rules"
 	decisioningservices "github.com/Mobtale/mobtale-backend/internal/decisioning/services"
 	eventmodels "github.com/Mobtale/mobtale-backend/internal/events/models"
 	eventservices "github.com/Mobtale/mobtale-backend/internal/events/services"
+	ledgermodels "github.com/Mobtale/mobtale-backend/internal/ledger/models"
 	"github.com/Mobtale/mobtale-backend/internal/platform/config"
 	verificationservices "github.com/Mobtale/mobtale-backend/internal/verification/services"
 )
@@ -27,5 +29,11 @@ func NewEvents(pool *pgxpool.Pool, decisioning *decisioningservices.Decisioning,
 		DayLocation:             cfg.Campaigns.DayLocation,
 		MaxSummaryDays:          cfg.Events.MaxSummaryDays,
 		IntegrationRecentWindow: cfg.Events.IntegrationRecentWindow,
+		EarningsLedger: eventmodels.EarningsLedger{
+			EngagementKeyPrefix: creditrules.EngagementKey(""),
+			PayableAccountType:  ledgermodels.AccountPublisherPayable,
+		},
+		PageSizeDefault: cfg.Admin.PageSizeDefault,
+		PageSizeMax:     cfg.Admin.PageSizeMax,
 	})
 }
