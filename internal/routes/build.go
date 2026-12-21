@@ -12,6 +12,7 @@ import (
 	decisioninghandlers "github.com/Mobtale/mobtale-backend/internal/decisioning/handlers"
 	eventhandlers "github.com/Mobtale/mobtale-backend/internal/events/handlers"
 	"github.com/Mobtale/mobtale-backend/internal/handlers"
+	noticehandlers "github.com/Mobtale/mobtale-backend/internal/notices/handlers"
 	partnerconfighandlers "github.com/Mobtale/mobtale-backend/internal/partnerconfig/handlers"
 	payouthandlers "github.com/Mobtale/mobtale-backend/internal/payouts/handlers"
 	"github.com/Mobtale/mobtale-backend/internal/platform/httpx"
@@ -119,6 +120,11 @@ func Build(log *slog.Logger, deps Dependencies) http.Handler {
 			mux.Handle("GET /v1/dashboard/webhook-endpoints", publisherOnly(dashboardWebhooks.Endpoints))
 			mux.Handle("PUT /v1/dashboard/webhook-endpoints/{environment}", publisherOnly(dashboardWebhooks.SetEndpoint))
 		}
+		dashboardNotices := noticehandlers.NewDashboard(deps.Notices, log, deps.MaxBodyBytes, noticesViewerFrom)
+		mux.Handle("GET /v1/dashboard/notifications", anyRole(dashboardNotices.Notifications))
+		mux.Handle("POST /v1/dashboard/notifications/read", anyRole(dashboardNotices.MarkRead))
+		mux.Handle("GET /v1/dashboard/announcements", anyRole(dashboardNotices.Announcements))
+		mux.Handle("POST /v1/admin/announcements", adminOnly(dashboardNotices.PostAnnouncement))
 		mux.Handle("POST /v1/admin/dashboard-users", adminOnly(dashboard.CreateUser))
 		mux.Handle("GET /v1/admin/dashboard-users", adminOnly(dashboard.ListUsers))
 		mux.Handle("POST /v1/admin/dashboard-users/{userId}/disable", adminOnly(dashboard.DisableUser))

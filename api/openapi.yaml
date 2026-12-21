@@ -1128,6 +1128,137 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
 
+  /v1/dashboard/notifications:
+    get:
+      tags: [admin]
+      operationId: listDashboardNotifications
+      summary: The caller's notifications, newest first
+      description: |
+        Brand users see their brand's, publisher users their publisher's,
+        and super admins Mobtale's own. Each user has their own
+        `unreadCount`: what arrived since they last marked all read.
+      security:
+        - adminToken: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: cursor
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: One page of notifications
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/dashboard/notifications/read:
+    post:
+      tags: [admin]
+      operationId: markDashboardNotificationsRead
+      summary: Mark every notification so far read, for the caller alone
+      description: |
+        Teammates keep their own unread counts.
+      security:
+        - adminToken: []
+      responses:
+        "200":
+          description: Marked read
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationsRead"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/dashboard/announcements:
+    get:
+      tags: [admin]
+      operationId: listDashboardAnnouncements
+      summary: Mobtale's announcements for the caller, newest first
+      description: |
+        Those for everyone and those for the caller's audience: brands or
+        publishers. Super admins see all of them.
+      security:
+        - adminToken: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: cursor
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: One page of announcements
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnnouncementPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/announcements:
+    post:
+      tags: [admin]
+      operationId: postAnnouncement
+      summary: Post an announcement to everyone, brands or publishers
+      description: |
+        Super admins only. It shows at once on the dashboards of its audience.
+      security:
+        - adminToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PostAnnouncementRequest"
+      responses:
+        "201":
+          description: Posted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Announcement"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/AdminUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdminForbidden"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
   /v1/dashboard/integration:
     get:
       tags: [admin]
@@ -3464,6 +3595,94 @@ components:
           type: string
           format: date-time
           description: Set while the publisher has the placement paused; it gets no gigs then.
+
+    NotificationPage:
+      type: object
+      required: [items, unreadCount]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Notification"
+        unreadCount:
+          type: integer
+          minimum: 0
+        nextCursor:
+          type: string
+
+    Notification:
+      type: object
+      required: [notificationId, kind, title, body, createdAt]
+      properties:
+        notificationId:
+          type: string
+        kind:
+          type: string
+          enum: [campaign_stopped, sdk_outdated, payout_recorded, support_reply, support_ticket]
+        title:
+          type: string
+        body:
+          type: string
+        link:
+          type: string
+          description: A dashboard path to open, such as `/publisher/campaigns?phase=paused`.
+        createdAt:
+          type: string
+          format: date-time
+
+    NotificationsRead:
+      type: object
+      required: [unreadCount]
+      properties:
+        unreadCount:
+          type: integer
+          enum: [0]
+
+    AnnouncementAudience:
+      type: string
+      enum: [everyone, brands, publishers]
+
+    PostAnnouncementRequest:
+      type: object
+      required: [audience, title, body]
+      properties:
+        audience:
+          $ref: "#/components/schemas/AnnouncementAudience"
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        body:
+          type: string
+          minLength: 1
+          maxLength: 4000
+
+    Announcement:
+      type: object
+      required: [announcementId, audience, title, body, createdAt]
+      properties:
+        announcementId:
+          type: string
+        audience:
+          $ref: "#/components/schemas/AnnouncementAudience"
+        title:
+          type: string
+        body:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    AnnouncementPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Announcement"
+        nextCursor:
+          type: string
 
     DashboardAppList:
       type: object

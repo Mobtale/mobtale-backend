@@ -59,6 +59,9 @@ func TestAnOldSDKQueuesOneDeprecationNotice(t *testing.T) {
 	if got := strings.Join(s.outboxTypes(targets.publisherID), ","); got != "sdk.deprecated" {
 		t.Fatalf("outbox %q, want one notice", got)
 	}
+	if got := s.queryString(`SELECT count(*)::text FROM notifications WHERE owner_id = $1 AND kind = 'sdk_outdated'`, targets.publisherID); got != "1" {
+		t.Fatalf("%s dashboard notifications, want one", got)
+	}
 }
 
 func TestWebhookEndpointsMustBePublic(t *testing.T) {

@@ -12,9 +12,11 @@ import (
 type Payouts struct {
 	pool     *pgxpool.Pool
 	ledger   *ledgerservices.Ledger
+	notifier models.PayoutNotifier
 	settings models.Settings
 }
 
-func NewPayouts(pool *pgxpool.Pool, ledger *ledgerservices.Ledger, settings models.Settings) *Payouts {
-	return &Payouts{pool: pool, ledger: ledger, settings: settings}
+// A nil notifier tells no one.
+func NewPayouts(pool *pgxpool.Pool, ledger *ledgerservices.Ledger, notifier models.PayoutNotifier, settings models.Settings) *Payouts {
+	return &Payouts{pool: pool, ledger: ledger, notifier: notifier, settings: settings}
 }
