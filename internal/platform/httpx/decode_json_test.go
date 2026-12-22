@@ -21,6 +21,8 @@ func TestDecodeJSON(t *testing.T) {
 		{`not json`, true},
 		{``, true},
 		{`{"name":"` + strings.Repeat("a", 100) + `"}`, true},
+		{`{"name":"Ac\u0000me"}`, true},
+		{`{"name":"Ac\\u0000me"}`, false},
 	}
 	for _, c := range cases {
 		r := httptest.NewRequest("POST", "/", strings.NewReader(c.raw))

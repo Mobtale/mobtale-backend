@@ -21,6 +21,8 @@ info:
 
     Conventions:
     - JSON field names are camelCase.
+    - No value may hold a null character (U+0000), in the path, the query or
+      the body. Such a request gets 400 `INVALID_REQUEST` and changes nothing.
     - Credits are whole numbers of the partner's credit. `valuePaise` in the
       partner config says what one credit is worth. Money is never a float.
     - Every error uses the `Error` body with a stable `code`. Retry only when
