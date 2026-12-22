@@ -145,7 +145,8 @@ func Build(log *slog.Logger, deps Dependencies) http.Handler {
 		}
 		dashboardNotices := noticehandlers.NewDashboard(deps.Notices, log, deps.MaxBodyBytes, noticesViewerFrom)
 		mux.Handle("GET /v1/dashboard/notifications", anyRole(dashboardNotices.Notifications))
-		mux.Handle("POST /v1/dashboard/notifications/read", anyRole(dashboardNotices.MarkRead))
+		// Read marks are each user's own, so a viewer may set theirs.
+		mux.Handle("POST /v1/dashboard/notifications/read", dashboard.RequireSelf([]string{adminmodels.RoleSuperAdmin, adminmodels.RoleBrand, adminmodels.RolePublisher}, dashboardNotices.MarkRead))
 		mux.Handle("GET /v1/dashboard/announcements", anyRole(dashboardNotices.Announcements))
 		mux.Handle("POST /v1/admin/announcements", adminOnly(dashboardNotices.PostAnnouncement))
 		dashboardSupport := supporthandlers.NewDashboard(deps.Support, log, deps.MaxBodyBytes, supportCallerFrom)
