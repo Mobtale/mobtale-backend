@@ -1377,7 +1377,7 @@ paths:
       operationId: openSupportTicket
       summary: Open a support ticket for the caller's brand or publisher
       description: |
-        Brand and publisher users only; super admins answer tickets and get `FORBIDDEN` here. Mobtale's team is told in its dashboard.
+        Brand and publisher users only, viewers included; super admins answer tickets and get `FORBIDDEN` here. Mobtale's team is told in its dashboard.
       security:
         - adminToken: []
       requestBody:
@@ -1437,7 +1437,7 @@ paths:
       operationId: replyToSupportTicket
       summary: Reply on a support ticket
       description: |
-        A super admin's reply makes the ticket `answered` and tells the brand or publisher; a customer's reply makes it `open`, also when it was closed, and tells Mobtale.
+        A super admin's reply makes the ticket `answered` and tells the brand or publisher; a customer's reply makes it `open`, also when it was closed, and tells Mobtale. Viewers may reply too.
       security:
         - adminToken: []
       parameters:
@@ -1474,7 +1474,7 @@ paths:
       operationId: closeSupportTicket
       summary: Close a support ticket
       description: |
-        Either side may close it. Closing a closed ticket changes nothing.
+        Either side may close it, viewers included. Closing a closed ticket changes nothing.
       security:
         - adminToken: []
       parameters:

@@ -151,10 +151,14 @@ func Build(log *slog.Logger, deps Dependencies) http.Handler {
 		mux.Handle("POST /v1/admin/announcements", adminOnly(dashboardNotices.PostAnnouncement))
 		dashboardSupport := supporthandlers.NewDashboard(deps.Support, log, deps.MaxBodyBytes, supportCallerFrom)
 		mux.Handle("GET /v1/dashboard/support-tickets", anyRole(dashboardSupport.Tickets))
-		mux.Handle("POST /v1/dashboard/support-tickets", anyRole(dashboardSupport.OpenTicket))
+		// Asking Mobtale for help changes nothing on the account, so viewers may too.
+		anyRoleViewersToo := func(h http.HandlerFunc) http.Handler {
+			return dashboard.RequireSelf([]string{adminmodels.RoleSuperAdmin, adminmodels.RoleBrand, adminmodels.RolePublisher}, h)
+		}
+		mux.Handle("POST /v1/dashboard/support-tickets", anyRoleViewersToo(dashboardSupport.OpenTicket))
 		mux.Handle("GET /v1/dashboard/support-tickets/{ticketId}", anyRole(dashboardSupport.Ticket))
-		mux.Handle("POST /v1/dashboard/support-tickets/{ticketId}/messages", anyRole(dashboardSupport.Reply))
-		mux.Handle("POST /v1/dashboard/support-tickets/{ticketId}/close", anyRole(dashboardSupport.CloseTicket))
+		mux.Handle("POST /v1/dashboard/support-tickets/{ticketId}/messages", anyRoleViewersToo(dashboardSupport.Reply))
+		mux.Handle("POST /v1/dashboard/support-tickets/{ticketId}/close", anyRoleViewersToo(dashboardSupport.CloseTicket))
 		mux.Handle("POST /v1/admin/invites", adminOnly(dashboard.CreateInvite))
 		mux.Handle("POST /v1/admin/dashboard-users", adminOnly(dashboard.CreateUser))
 		mux.Handle("GET /v1/admin/dashboard-users", adminOnly(dashboard.ListUsers))
