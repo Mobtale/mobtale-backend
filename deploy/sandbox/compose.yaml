@@ -1,0 +1,109 @@
+# The hosted Mobtale sandbox on one machine: Postgres, the API and worker,
+# the dashboard, the Gig UI, the web sample as a demo partner page, and Caddy
+# in front with https for each host. Settings come from .env next to this file
+# (copy .env.example). Setup steps are in README.md.
+#
+# The dashboard and SDK images build from checkouts next to this repo:
+#   ~/mobtale/mobtale-backend   (this repo)
+#   ~/mobtale/mobtale-dashboard
+#   ~/mobtale/mobtale-sdk
+# Point MOBTALE_DASHBOARD_DIR and MOBTALE_SDK_DIR elsewhere if yours differ.
+name: mobtale-sandbox
+
+x-backend: &backend
+  build:
+    context: ../..
+  image: mobtale-backend:sandbox
+  restart: unless-stopped
+  env_file: .env
+  environment: &backend-environment
+    MOBTALE_ENV: sandbox
+    MOBTALE_HTTP_ADDR: ":8080"
+    MOBTALE_AUTO_MIGRATE: "true"
+    MOBTALE_DATABASE_URL: postgres://mobtale:${POSTGRES_PASSWORD}@postgres:5432/mobtale?sslmode=disable
+    MOBTALE_BROWSER_ALLOWED_ORIGINS: https://gigs.${SANDBOX_DOMAIN},https://demo.${SANDBOX_DOMAIN}
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: mobtale
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: mobtale
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mobtale -d mobtale"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  api:
+    <<: *backend
+    command: ["/api"]
+
+  worker:
+    <<: *backend
+    command: ["/worker"]
+
+  dashboard:
+    build:
+      context: ${MOBTALE_DASHBOARD_DIR:-../../../mobtale-dashboard}
+    image: mobtale-dashboard:sandbox
+    restart: unless-stopped
+    environment:
+      MOBTALE_API_BASE_URL: http://api:8080
+    depends_on: [api]
+
+  gig-ui:
+    build:
+      context: ${MOBTALE_SDK_DIR:-../../../mobtale-sdk}
+      target: gig-ui
+      args:
+        VITE_MOBTALE_SANDBOX_API_URL: https://api.${SANDBOX_DOMAIN}
+    image: mobtale-gig-ui:sandbox
+    restart: unless-stopped
+
+  # The demo partner page needs a sandbox API secret and placement, which
+  # seed.sh creates, so it only starts with the demo profile:
+  #   docker compose --profile demo up -d demo
+  demo:
+    profiles: [demo]
+    build:
+      context: ${MOBTALE_SDK_DIR:-../../../mobtale-sdk}
+      target: web-sample
+    image: mobtale-web-sample:sandbox
+    restart: unless-stopped
+    environment:
+      MOBTALE_ENVIRONMENT: sandbox
+      MOBTALE_API_SECRET: ${DEMO_API_SECRET:-}
+      MOBTALE_PLACEMENT_ID: ${DEMO_PLACEMENT_ID:-}
+      MOBTALE_API_URL: https://api.${SANDBOX_DOMAIN}
+      MOBTALE_GIG_UI_URL: https://gigs.${SANDBOX_DOMAIN}/
+      SAMPLE_PARTNER_USER_REF: ${DEMO_PARTNER_USER_REF:-demo-user-1}
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      SANDBOX_DOMAIN: ${SANDBOX_DOMAIN:?set SANDBOX_DOMAIN in .env}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./media:/srv/media:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [api, dashboard, gig-ui]
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

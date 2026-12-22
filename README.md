@@ -86,3 +86,8 @@ local Docker stack takes its passwords and ports from the same `.env`.
 
 `CLAUDE.md` holds the project brief, rules and next steps. Claude Code and other
 Claude sessions read it automatically, so work can continue from any device.
+
+## Hosted sandbox
+
+`deploy/sandbox` runs the API, worker, dashboard, Gig UI and a demo partner
+page on one machine behind Caddy with https. See `deploy/sandbox/README.md`.
