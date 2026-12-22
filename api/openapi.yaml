@@ -4098,11 +4098,12 @@ components:
           type: string
           minLength: 2
           maxLength: 120
-          description: As the bank has it.
+          description: As the bank has it. No control or hidden formatting characters.
         registeredAddress:
           type: string
           minLength: 10
           maxLength: 300
+          description: No control or hidden formatting characters.
         accountNumber:
           type: string
           description: 9 to 18 digits.
