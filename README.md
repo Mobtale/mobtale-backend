@@ -91,3 +91,7 @@ Claude sessions read it automatically, so work can continue from any device.
 
 `deploy/sandbox` runs the API, worker, dashboard, Gig UI and a demo partner
 page on one machine behind Caddy with https. See `deploy/sandbox/README.md`.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
